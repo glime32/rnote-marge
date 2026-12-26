@@ -12,12 +12,14 @@
 #[cfg(feature = "ui")]
 pub mod audioplayer;
 pub mod camera;
+pub mod carnet;
 pub mod document;
 pub mod drawable;
 pub mod engine;
 pub mod ext;
 pub mod fileformats;
 pub mod image;
+mod journal;
 pub mod pens;
 pub mod selectioncollision;
 pub mod snap;

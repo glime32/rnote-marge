@@ -1,7 +1,12 @@
 // Modules
 mod actions;
 mod appsettings;
+mod calendrier;
+mod chrono;
+mod couleurs;
+mod enonce;
 mod imp;
+mod paume;
 
 // Imports
 use crate::{
@@ -204,6 +209,44 @@ impl RnAppWindow {
         self.imp().overlays.get()
     }
 
+    /// The bars fade out while the stylus writes and come back 2.5 s after the last stroke.
+    pub(crate) fn bars_while_writing(&self, writing: bool) {
+        if let Some(id) = self.imp().bars_timeout.take() {
+            id.remove();
+        }
+        if writing {
+            self.set_bars_hidden(true);
+            return;
+        }
+        let appwindow = self.downgrade();
+        let id = glib::timeout_add_local_once(std::time::Duration::from_millis(2500), move || {
+            if let Some(appwindow) = appwindow.upgrade() {
+                appwindow.imp().bars_timeout.take();
+                appwindow.set_bars_hidden(false);
+            }
+        });
+        self.imp().bars_timeout.replace(Some(id));
+    }
+
+    fn set_bars_hidden(&self, hidden: bool) {
+        let overlays = self.overlays();
+        let bars: [Widget; 4] = [
+            overlays.penpicker().upcast(),
+            overlays.colorpicker().upcast(),
+            overlays.sidebar_box().upcast(),
+            self.main_header().upcast(),
+        ];
+        for bar in bars {
+            bar.add_css_class("barre");
+            if hidden {
+                bar.add_css_class("cachee");
+            } else {
+                bar.remove_css_class("cachee");
+            }
+            bar.set_can_target(!hidden);
+        }
+    }
+
     /// Must be called after application is associated with the window else the init will panic
     pub(crate) fn init(&self) {
         let imp = self.imp();
@@ -232,6 +275,7 @@ impl RnAppWindow {
             if let Err(e) = self.load_settings() {
                 error!("Failed to load initial settings, Err: {e:?}");
             }
+            self.sort_palette();
         }
 
         // An initial tab (canvas).

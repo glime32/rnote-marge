@@ -60,7 +60,7 @@ impl StrokeStore {
     }
 
     /// All stroke keys that are not trashed, unordered.
-    pub(crate) fn stroke_keys_unordered(&self) -> Vec<StrokeKey> {
+    pub fn stroke_keys_unordered(&self) -> Vec<StrokeKey> {
         self.stroke_components
             .keys()
             .filter(|&key| !(self.trashed(key).unwrap_or(false)))

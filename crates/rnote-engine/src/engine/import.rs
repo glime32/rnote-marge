@@ -96,6 +96,9 @@ pub struct PdfImportPrefs {
     /// Whether the document layout should be adjusted to the Pdf
     #[serde(rename = "adjust_document")]
     pub adjust_document: bool,
+    /// Bitmap pages with their lightness inverted, white paper turning black
+    #[serde(skip)]
+    pub invert: bool,
 }
 
 impl Default for PdfImportPrefs {
@@ -106,6 +109,7 @@ impl Default for PdfImportPrefs {
             page_spacing: PdfImportPageSpacing::default(),
             bitmap_scalefactor: 1.8,
             adjust_document: false,
+            invert: false,
         }
     }
 }
@@ -229,17 +233,24 @@ impl Engine {
         page_range: Option<Range<usize>>,
         password: Option<String>,
     ) -> oneshot::Receiver<anyhow::Result<Vec<(Stroke, Option<StrokeLayer>)>>> {
+        let pdf_import_prefs = self.config.read().import_prefs.pdf_import_prefs;
+        self.generate_pdf_pages_with_prefs(bytes, insert_pos, page_range, password, pdf_import_prefs)
+    }
+
+    /// Like [Self::generate_pdf_pages_from_bytes], with other import preferences.
+    #[allow(clippy::type_complexity)]
+    pub fn generate_pdf_pages_with_prefs(
+        &self,
+        bytes: Vec<u8>,
+        insert_pos: na::Vector2<f64>,
+        page_range: Option<Range<usize>>,
+        password: Option<String>,
+        pdf_import_prefs: PdfImportPrefs,
+    ) -> oneshot::Receiver<anyhow::Result<Vec<(Stroke, Option<StrokeLayer>)>>> {
         let (oneshot_sender, oneshot_receiver) =
             oneshot::channel::<anyhow::Result<Vec<(Stroke, Option<StrokeLayer>)>>>();
-        let pdf_import_prefs = self.config.read().import_prefs.pdf_import_prefs;
         let format = self.document.config.format;
-        let insert_pos = if self
-            .config
-            .read()
-            .import_prefs
-            .pdf_import_prefs
-            .adjust_document
-        {
+        let insert_pos = if pdf_import_prefs.adjust_document {
             na::Vector2::<f64>::zeros()
         } else {
             insert_pos

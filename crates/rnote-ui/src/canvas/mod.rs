@@ -347,7 +347,20 @@ mod imp {
                     let output_file = value
                         .get::<Option<gio::File>>()
                         .expect("The value needs to be of type `Option<gio::File>`");
+                    let title = output_file
+                        .as_ref()
+                        .and_then(|f| f.path())
+                        .and_then(|p| super::page_title(&p));
+                    let name = output_file
+                        .as_ref()
+                        .and_then(|f| f.basename())
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
                     self.output_file.replace(output_file);
+                    rnote_engine::carnet::note("fichier", vec![("f", name.as_str().into())]);
+                    obj.engine_mut().file_name = name;
+                    obj.engine_mut().page_title = title;
+                    obj.queue_draw();
                 }
                 "save-in-progress" => {
                     let save_in_progress: bool =
@@ -1605,5 +1618,35 @@ impl RnCanvas {
             na::point![0.0, 0.0],
             na::point![f64::from(self.width()), f64::from(self.height())],
         )
+    }
+}
+
+/// « Analyse · lun. 23/11 » : the subject folder in ~/Documents/Rnote (not Brouillons)
+/// and the date the file name starts with (AAAA-MM-JJ).
+pub(crate) fn page_title(path: &std::path::Path) -> Option<String> {
+    const JOURS: [&str; 7] = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+    let racine = glib::home_dir().join("Documents").join("Rnote");
+    let dossier = path.parent()?;
+    let matiere = (dossier.parent() == Some(racine.as_path()))
+        .then(|| dossier.file_name()?.to_str())
+        .flatten()
+        .filter(|m| *m != "Brouillons");
+    let stem = path.file_stem()?.to_str()?;
+    let date = stem.get(..10).and_then(|d| {
+        let mut it = d.split('-').map(|n| n.parse::<i32>().ok());
+        let (y, m, j) = (it.next()??, it.next()??, it.next()??);
+        let jour = glib::DateTime::from_local(y, m, j, 0, 0, 0.0).ok()?;
+        Some(format!(
+            "{} {:02}/{:02}",
+            JOURS[(jour.day_of_week() - 1) as usize],
+            j,
+            m
+        ))
+    });
+    match (matiere, date) {
+        (Some(m), Some(d)) => Some(format!("{m} · {d}")),
+        (Some(m), None) => Some(m.to_string()),
+        (None, Some(d)) => Some(d),
+        (None, None) => None,
     }
 }

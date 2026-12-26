@@ -22,6 +22,8 @@ mod imp {
     #[derive(Debug)]
     pub(crate) struct RnApp {
         pub(crate) app_settings: Option<gio::Settings>,
+        /// Started ahead of time with RNOTE_FOND=1: stays running without a window.
+        pub(crate) waiting: std::cell::Cell<bool>,
     }
 
     impl Default for RnApp {
@@ -34,7 +36,10 @@ mod imp {
                 ))
             });
 
-            Self { app_settings }
+            Self {
+                app_settings,
+                waiting: std::cell::Cell::new(false),
+            }
         }
     }
 
@@ -55,10 +60,18 @@ mod imp {
             self.setup_buildables();
             obj.setup_actions();
             obj.setup_action_accels();
+
+            if std::env::var_os("RNOTE_FOND").is_some() {
+                std::mem::forget(obj.hold());
+                self.waiting.set(true);
+            }
         }
 
         fn activate(&self) {
             self.parent_activate();
+            if self.waiting.replace(false) {
+                return;
+            }
 
             // init and show a new window
             self.new_appwindow_init_show(None);
@@ -66,6 +79,7 @@ mod imp {
 
         fn open(&self, files: &[gio::File], hint: &str) {
             self.parent_open(files, hint);
+            self.waiting.set(false);
 
             let input_file = files.first().cloned();
             if let Some(appwindow) = self
@@ -73,15 +87,15 @@ mod imp {
                 .active_window()
                 .map(|w| w.downcast::<RnAppWindow>().unwrap())
             {
-                if let Some(input_file) = input_file {
-                    glib::spawn_future_local(clone!(
-                        #[weak]
-                        appwindow,
-                        async move {
+                glib::spawn_future_local(clone!(
+                    #[weak]
+                    appwindow,
+                    async move {
+                        if let Some(input_file) = input_file {
                             appwindow.open_file_w_dialogs(input_file, None, true).await;
                         }
-                    ));
-                }
+                    }
+                ));
             } else {
                 self.new_appwindow_init_show(input_file);
             }
@@ -143,15 +157,15 @@ mod imp {
             appwindow.present();
 
             // Loading in input file in the first tab, if Some
-            if let Some(input_file) = input_file {
-                glib::spawn_future_local(clone!(
-                    #[weak]
-                    appwindow,
-                    async move {
+            glib::spawn_future_local(clone!(
+                #[weak]
+                appwindow,
+                async move {
+                    if let Some(input_file) = input_file {
                         appwindow.open_file_w_dialogs(input_file, None, false).await;
                     }
-                ));
-            }
+                }
+            ));
         }
     }
 }

@@ -46,6 +46,8 @@ pub struct Camera {
 
     #[serde(skip)]
     zoom_task_handle: Option<crate::tasks::OneOffTaskHandle>,
+    #[serde(skip)]
+    zoom_sharp_at: Option<std::time::Instant>,
 }
 
 impl Default for Camera {
@@ -57,6 +59,7 @@ impl Default for Camera {
             temporary_zoom: 1.0,
             scale_factor: 1.0,
             zoom_task_handle: None,
+            zoom_sharp_at: None,
         }
     }
 }
@@ -77,7 +80,9 @@ impl Camera {
     pub const ZOOM_MAX: f64 = 6.0;
     pub const ZOOM_DEFAULT: f64 = 1.0;
     // The zoom timeout time.
-    pub const ZOOM_TIMEOUT: Duration = Duration::from_millis(400);
+    pub const ZOOM_TIMEOUT: Duration = Duration::from_millis(120);
+    /// While pinching, the view is redrawn sharp at least this often.
+    pub const ZOOM_SHARP_EVERY: Duration = Duration::from_millis(200);
     // when performing a drag - zoom 0.5% zoom for every pixel in y dir
     pub const DRAG_ZOOM_MAGN_ZOOM_FACTOR: f64 = 0.005;
     pub const OVERSHOOT_HORIZONTAL: f64 = 96.0;
@@ -202,6 +207,19 @@ impl Camera {
         let new_temporary_zoom = zoom / old_zoom;
         let widget_flags = self.zoom_temporarily_to(new_temporary_zoom);
 
+        let now = std::time::Instant::now();
+        let pinching = self
+            .zoom_task_handle
+            .as_ref()
+            .is_some_and(|h| !h.timeout_reached());
+        match self.zoom_sharp_at {
+            Some(t) if pinching && now.duration_since(t) < Self::ZOOM_SHARP_EVERY => {}
+            Some(_) if pinching => {
+                self.zoom_sharp_at = Some(now);
+                tasks_tx.send(EngineTask::Zoom(zoom));
+            }
+            _ => self.zoom_sharp_at = Some(now),
+        }
         let zoom_task = move || {
             tasks_tx.send(EngineTask::Zoom(zoom));
         };

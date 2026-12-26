@@ -1,5 +1,6 @@
 // Imports
 use super::RnCanvas;
+use crate::RnAppWindow;
 use gtk4::{Native, gdk, glib, graphene, prelude::*};
 use rnote_compose::penevent::{KeyboardKey, ModifierKey, PenEvent, PenState, ShortcutKey};
 use rnote_compose::penpath::Element;
@@ -19,6 +20,7 @@ pub(crate) fn handle_pointer_controller_event(
     mut pen_state: PenState,
 ) -> (glib::Propagation, PenState) {
     let now = Instant::now();
+    let was_down = pen_state == PenState::Down;
     let mut widget_flags = WidgetFlags::default();
     let touch_drawing = canvas.touch_drawing();
     let gdk_event_type = event.event_type();
@@ -32,6 +34,13 @@ pub(crate) fn handle_pointer_controller_event(
 
     if reject_pointer_input(event, touch_drawing) {
         return (glib::Propagation::Proceed, pen_state);
+    }
+
+    if is_stylus && pen_state != PenState::Down {
+        let in_band = canvas.engine_ref().loupe_band().is_some_and(|band| {
+            widget_pos(canvas, event).is_some_and(|p| band.contains_local_point(&p.into()))
+        });
+        LOUPE_CAPTURE.set(in_band);
     }
 
     let mut handle_pen_event = false;
@@ -68,6 +77,10 @@ pub(crate) fn handle_pointer_controller_event(
                 {
                     handle_pen_event = true;
                     handle_shortcut_key = true;
+                }
+                // the stroke starts where the tip touches, not at the next motion event
+                if gdk_button == gdk::BUTTON_PRIMARY {
+                    pen_state = PenState::Down;
                 }
             } else {
                 #[allow(clippy::collapsible_else_if)]
@@ -156,6 +169,10 @@ pub(crate) fn handle_pointer_controller_event(
         _ => {}
     };
 
+    if handle_pen_event && pen_state == PenState::Down && !was_down {
+        canvas.engine_mut().edge_inset = right_bar_width(canvas);
+    }
+
     if handle_pen_event {
         let Some(elements) = retrieve_pointer_elements(canvas, now, event, backlog_policy) else {
             return (glib::Propagation::Proceed, pen_state);
@@ -222,6 +239,16 @@ pub(crate) fn handle_pointer_controller_event(
                     widget_flags |= wf;
                     propagation = ep.into_glib();
                 }
+            }
+        }
+    }
+
+    if is_stylus && handle_pen_event {
+        if let Some(appwindow) = canvas.root().and_downcast::<RnAppWindow>() {
+            match pen_state {
+                PenState::Down => appwindow.bars_while_writing(true),
+                PenState::Up => appwindow.bars_while_writing(false),
+                PenState::Proximity => {}
             }
         }
     }
@@ -319,6 +346,19 @@ pub(crate) fn reject_pointer_input(event: &gdk::Event, touch_drawing: bool) -> b
     false
 }
 
+thread_local! {
+    // the stroke started in the band of the loupe, so it stays there until the pen lifts
+    static LOUPE_CAPTURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn widget_pos(canvas: &RnCanvas, event: &gdk::Event) -> Option<na::Vector2<f64>> {
+    let native = Native::for_surface(&event.surface()?)?;
+    let (tx, ty) = native.surface_transform();
+    let (x, y) = event.position()?;
+    let p = native.compute_point(canvas, &graphene::Point::new((x - tx) as f32, (y - ty) as f32))?;
+    Some(na::vector![p.x() as f64, p.y() as f64])
+}
+
 fn event_is_stylus(event: &gdk::Event) -> bool {
     // As in gtk4 'gtkgesturestylus.c:106' we detect if the pointer is a stylus when it has a device tool
     event.device_tool().is_some()
@@ -336,6 +376,7 @@ fn retrieve_pointer_elements(
     // retrieving the pressure only works when the event has a device tool (== is a stylus),
     // else we get SIGSEGV when trying to access (TODO: report this to gtk-rs)
     let is_stylus = event_is_stylus(event);
+    let loupe = is_stylus && LOUPE_CAPTURE.get();
     let event_time = event.time();
 
     let mut elements = Vec::with_capacity(1);
@@ -348,9 +389,12 @@ fn retrieve_pointer_elements(
                 &graphene::Point::from_na_vec(pos - na::vector![surface_trans_x, surface_trans_y]),
             )
             .map(|p| {
-                (canvas.engine_ref().camera.transform().inverse()
-                    * na::point![p.x() as f64, p.y() as f64])
-                .coords
+                let p = na::vector![p.x() as f64, p.y() as f64];
+                let engine = canvas.engine_ref();
+                loupe
+                    .then(|| engine.loupe_surface_to_doc(p))
+                    .flatten()
+                    .unwrap_or_else(|| (engine.camera.transform().inverse() * na::Point2::from(p)).coords)
             })
             .unwrap()
     };
@@ -445,7 +489,29 @@ pub(crate) fn retrieve_modifier_keys(modifier: gdk::ModifierType) -> HashSet<Mod
     keys
 }
 
+/// How far the pen settings bar reaches into the right side of the canvas, with its margin.
+fn right_bar_width(canvas: &RnCanvas) -> f64 {
+    let Some(appwindow) = canvas.root().and_downcast::<RnAppWindow>() else {
+        return 0.0;
+    };
+    let bar = appwindow.overlays().sidebar_box();
+    if !bar.is_visible() {
+        return 0.0;
+    }
+    let width = canvas.width() as f64;
+    bar.compute_bounds(canvas)
+        .map(|b| width - b.x() as f64)
+        .filter(|w| *w > 0.0 && *w < width * 0.5)
+        .unwrap_or(0.0)
+}
+
 fn retrieve_pen_mode(event: &gdk::Event) -> Option<PenMode> {
+    // tools/essai-bord.sh: the test screen has no pen, its mouse stands in for it
+    static MOUSE_AS_PEN: once_cell::sync::Lazy<bool> =
+        once_cell::sync::Lazy::new(|| std::env::var_os("RNOTE_SOURIS_STYLET").is_some());
+    if *MOUSE_AS_PEN && event.device_tool().is_none() {
+        return Some(PenMode::Pen);
+    }
     let device_tool = event.device_tool()?;
     match device_tool.tool_type() {
         gdk::DeviceToolType::Pen => Some(PenMode::Pen),

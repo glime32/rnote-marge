@@ -6,6 +6,7 @@ use anyhow::Context;
 use futures::channel::oneshot;
 use rayon::prelude::*;
 use rnote_compose::SplitOrder;
+use rnote_compose::ext::AabbExt;
 use rnote_compose::transform::Transformable;
 use serde::{Deserialize, Serialize};
 use std::io::Cursor;
@@ -349,7 +350,7 @@ impl Engine {
                 self.bounds_w_content_extended()
                     .unwrap_or(self.document.bounds()),
             )
-            .with_background(self.document.config.background)
+            .with_background(self.document.background_for_export())
     }
 
     pub fn extract_pages_content(&self, page_order: SplitOrder) -> Vec<StrokeContent> {
@@ -365,7 +366,7 @@ impl Engine {
                         ),
                     )
                     .with_bounds(bounds)
-                    .with_background(self.document.config.background)
+                    .with_background(self.document.background_for_export())
             })
             .collect()
     }
@@ -378,7 +379,7 @@ impl Engine {
         Some(
             StrokeContent::default()
                 .with_strokes(self.store.get_strokes_arc(&selection_keys))
-                .with_background(self.document.config.background),
+                .with_background(self.document.background_for_export()),
         )
     }
 
@@ -393,7 +394,7 @@ impl Engine {
         StrokeContent::default()
             .with_strokes(self.store.get_strokes_arc(&keys))
             .with_bounds(bounds)
-            .with_background(self.document.config.background)
+            .with_background(self.document.background_for_export())
     }
 
     /// Export the entire engine state as Json string.
@@ -789,6 +790,53 @@ impl Engine {
                     "Sending result to receiver failed while exporting document pages as bitmap bytes. Receiver already dropped."
                 );
             }
+        });
+
+        oneshot_receiver
+    }
+
+    /// The written pages as PNG, black ink on white, for someone who reads them.
+    /// One image per written page (lines cross the middle of the double sheet, so it is not cut).
+    pub fn export_pages_to_read(
+        &self,
+        scale: f64,
+    ) -> oneshot::Receiver<anyhow::Result<Vec<Vec<u8>>>> {
+        let (oneshot_sender, oneshot_receiver) = oneshot::channel::<anyhow::Result<Vec<Vec<u8>>>>();
+        let strokes_bounds = self
+            .store
+            .strokes_bounds(&self.store.stroke_keys_as_rendered());
+        let contents: Vec<StrokeContent> = self
+            .pages_bounds_w_content(SplitOrder::default())
+            .into_iter()
+            .filter(|r| {
+                strokes_bounds.iter().any(|s| {
+                    s.intersects_w_tolerance(r, Self::STROKE_BOUNDS_INTERSECTION_TOLERANCE)
+                })
+            })
+            .map(|bounds| {
+                StrokeContent::default()
+                    .with_strokes(self.store.get_strokes_arc(
+                        &self.store.stroke_keys_as_rendered_intersecting_bounds(bounds),
+                    ))
+                    .with_bounds(bounds)
+                    .with_background(self.document.background_for_export())
+            })
+            .collect();
+
+        rayon::spawn(move || {
+            let result = || -> anyhow::Result<Vec<Vec<u8>>> {
+                contents
+                    .into_par_iter()
+                    .map(|content| {
+                        content
+                            .gen_svg(true, true, true, 0.0)?
+                            .ok_or(anyhow::anyhow!("empty page"))?
+                            .gen_image(scale)?
+                            .into_encoded_bytes(image::ImageFormat::Png, None)
+                    })
+                    .collect()
+            };
+            let _ = oneshot_sender.send(result());
         });
 
         oneshot_receiver

@@ -184,7 +184,10 @@ impl BitmapImage {
 
                 // TODO: implement drawing page borders.
                 // Possibly with vello-cpu, since it already is a dependency of hayro
-                let pixmap = hayro::render(page, &interpreter_settings, &render_settings);
+                let mut pixmap = hayro::render(page, &interpreter_settings, &render_settings);
+                if pdf_import_prefs.invert {
+                    invert_lightness(pixmap.data_as_u8_slice_mut());
+                }
                 let png_data = pixmap.into_png()?;
 
                 let image_pos = na::vector![x, y];
@@ -210,5 +213,17 @@ impl BitmapImage {
                 Self::from_image_bytes(&png_data, pos, ImageSizeOption::ImposeSize(size))
             })
             .collect()
+    }
+}
+
+/// White becomes black and black white, the hue staying (blue ink stays blue). Premultiplied RGBA.
+fn invert_lightness(rgba: &mut [u8]) {
+    for px in rgba.chunks_exact_mut(4) {
+        let (max, min) = (px[0].max(px[1]).max(px[2]), px[0].min(px[1]).min(px[2]));
+        let alpha = px[3] as i16;
+        let shift = alpha - max as i16 - min as i16;
+        for c in &mut px[..3] {
+            *c = (*c as i16 + shift).clamp(0, alpha) as u8;
+        }
     }
 }

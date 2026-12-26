@@ -51,6 +51,52 @@ impl TryFrom<u32> for PatternStyle {
     }
 }
 
+/// Ruled paper like in Xournal++: the lines start below a header and stop above a footer,
+/// and every page gets a vertical margin line. Only used with the lines pattern.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(default, rename = "paper_ruling")]
+pub struct PaperRuling {
+    #[serde(rename = "margin", with = "rnote_compose::serialize::f64_dp3")]
+    pub margin: f64,
+    #[serde(rename = "header", with = "rnote_compose::serialize::f64_dp3")]
+    pub header: f64,
+    #[serde(rename = "footer", with = "rnote_compose::serialize::f64_dp3")]
+    pub footer: f64,
+    #[serde(rename = "line_width", with = "rnote_compose::serialize::f64_dp3")]
+    pub line_width: f64,
+    #[serde(rename = "margin_color")]
+    pub margin_color: Color,
+}
+
+impl Default for PaperRuling {
+    fn default() -> Self {
+        Self {
+            margin: 96.0,
+            header: 106.667,
+            footer: 87.85,
+            line_width: 0.667,
+            margin_color: Color {
+                r: 0.133,
+                g: 0.0,
+                b: 0.502,
+                a: 1.0,
+            },
+        }
+    }
+}
+
+impl PaperRuling {
+    /// Offsets of the lines from the top of a page.
+    pub fn line_offsets(&self, page_height: f64, spacing: f64) -> impl Iterator<Item = f64> {
+        let header = self.header;
+        let end = page_height - self.footer + 1e-6;
+        let spacing = spacing.max(1.0);
+        (0..)
+            .map(move |i| header + i as f64 * spacing)
+            .take_while(move |y| *y <= end)
+    }
+}
+
 /// 3_f64.sqrt()
 const SQRT_THREE: f64 = 1.7320508075688772;
 /// 3_f64.sqrt() / 2_f64
@@ -97,6 +143,55 @@ fn gen_hline_pattern(
 
     let group = element::Group::new().add(pattern).add(rect);
     group.into()
+}
+
+fn gen_ruled_pages(
+    bounds: Aabb,
+    page_size: na::Vector2<f64>,
+    spacing: f64,
+    color: Color,
+    margin_color: Color,
+    ruling: &PaperRuling,
+) -> svg::node::element::Element {
+    let mut lines = element::path::Data::new();
+    let mut margins = element::path::Data::new();
+
+    if page_size[0] > 0.0 && page_size[1] > 0.0 {
+        let first = bounds.mins.coords.component_div(&page_size).map(f64::floor);
+        let last = bounds.maxs.coords.component_div(&page_size).map(f64::ceil);
+
+        for row in first[1] as i64..last[1] as i64 {
+            for col in first[0] as i64..last[0] as i64 {
+                let x = col as f64 * page_size[0];
+                let y = row as f64 * page_size[1];
+                for offset in ruling.line_offsets(page_size[1], spacing) {
+                    lines = lines
+                        .move_to((x, y + offset))
+                        .line_to((x + page_size[0], y + offset));
+                }
+                margins = margins
+                    .move_to((x + ruling.margin, y))
+                    .line_to((x + ruling.margin, y + page_size[1]));
+            }
+        }
+    }
+
+    element::Group::new()
+        .add(
+            element::Path::new()
+                .set("fill", "none")
+                .set("stroke", color.to_css_color_attr())
+                .set("stroke-width", ruling.line_width)
+                .set("d", lines),
+        )
+        .add(
+            element::Path::new()
+                .set("fill", "none")
+                .set("stroke", margin_color.to_css_color_attr())
+                .set("stroke-width", ruling.line_width)
+                .set("d", margins),
+        )
+        .into()
 }
 
 fn gen_grid_pattern(
@@ -346,6 +441,11 @@ pub struct Background {
     pub pattern_size: na::Vector2<f64>,
     #[serde(rename = "pattern_color")]
     pub pattern_color: Color,
+    #[serde(rename = "paper_ruling")]
+    pub paper_ruling: Option<PaperRuling>,
+    /// Only set for exports, the ruling is drawn per page.
+    #[serde(skip)]
+    pub page_size: Option<na::Vector2<f64>>,
 }
 
 impl Default for Background {
@@ -355,6 +455,8 @@ impl Default for Background {
             pattern: PatternStyle::default(),
             pattern_size: Self::PATTERN_SIZE_DEFAULT,
             pattern_color: Self::PATTERN_COLOR_DEFAULT,
+            paper_ruling: None,
+            page_size: None,
         }
     }
 }
@@ -373,6 +475,11 @@ impl Background {
         b: 1.0,
         a: 1.0,
     };
+
+    pub fn ruling(&self) -> Option<PaperRuling> {
+        self.paper_ruling
+            .filter(|_| self.pattern == PatternStyle::Lines)
+    }
 
     /// Calculates the tile size as multiple of pattern_size with max size TITLE_MAX_SIZE
     pub(crate) fn tile_size(&self) -> na::Vector2<f64> {
@@ -444,14 +551,31 @@ impl Background {
         if with_pattern {
             match self.pattern {
                 PatternStyle::None => {}
-                PatternStyle::Lines => {
-                    svg_group = svg_group.add(gen_hline_pattern(
-                        bounds,
-                        self.pattern_size[1],
-                        pattern_color,
-                        Self::LINE_WIDTH,
-                    ));
-                }
+                PatternStyle::Lines => match (self.paper_ruling, self.page_size) {
+                    (Some(ruling), Some(page_size)) => {
+                        let margin_color = if optimize_printing && self.color.luma() <= 0.5 {
+                            ruling.margin_color.to_inverted_brightness_color()
+                        } else {
+                            ruling.margin_color
+                        };
+                        svg_group = svg_group.add(gen_ruled_pages(
+                            bounds,
+                            page_size,
+                            self.pattern_size[1],
+                            pattern_color,
+                            margin_color,
+                            &ruling,
+                        ));
+                    }
+                    _ => {
+                        svg_group = svg_group.add(gen_hline_pattern(
+                            bounds,
+                            self.pattern_size[1],
+                            pattern_color,
+                            Self::LINE_WIDTH,
+                        ));
+                    }
+                },
                 PatternStyle::Grid => {
                     svg_group = svg_group.add(gen_grid_pattern(
                         bounds,
@@ -497,7 +621,8 @@ impl Background {
 
     pub(crate) fn gen_tile_image(&self, image_scale: f64) -> Result<Image, anyhow::Error> {
         let tile_bounds = Aabb::new(na::point![0.0, 0.0], self.tile_size().into());
-        self.gen_svg(tile_bounds, true, false)?
+        // With a ruling the lines are drawn per page on top of the plain tiles
+        self.gen_svg(tile_bounds, self.ruling().is_none(), false)?
             .gen_image(image_scale)
     }
 

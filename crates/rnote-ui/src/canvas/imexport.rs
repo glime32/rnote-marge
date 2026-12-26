@@ -33,6 +33,7 @@ impl RnCanvas {
         widget_flags |= self
             .engine_mut()
             .set_scale_factor(self.scale_factor() as f64);
+        widget_flags |= self.engine_mut().camera_to_last_stroke();
 
         self.set_output_file(file_path.map(gio::File::for_path));
         self.dismiss_output_file_modified_toast();
@@ -244,14 +245,30 @@ impl RnCanvas {
 
         self.dismiss_output_file_modified_toast();
 
+        let started = std::time::Instant::now();
+        let size = std::cell::Cell::new(0);
         let file_write_operation = async {
             let bytes = rnote_bytes_receiver.await??;
+            size.set(bytes.len());
             // The `output_file_expect_write` should theoretically be reset to `false` by the file watcher later.
             self.set_output_file_expect_write(true);
             crate::utils::atomic_save_to_file_future(&filepath, bytes).await
         };
 
-        if let Err(e) = file_write_operation.await {
+        let written = file_write_operation.await;
+        let mut details = vec![
+            ("f", basename.to_string_lossy().into_owned().into()),
+            ("ms", (started.elapsed().as_millis() as u64).into()),
+            ("octets", size.get().into()),
+        ];
+        match &written {
+            Ok(_) => rnote_engine::carnet::note("enregistre", details),
+            Err(e) => {
+                details.push(("cause", format!("{e:#}").into()));
+                rnote_engine::carnet::error("enregistrement_rate", details);
+            }
+        }
+        if let Err(e) = written {
             self.set_save_in_progress(false);
             // If the file operations failed in any way, we make sure to clear the expect_write flag
             // because we can't know for sure if the output-file watcher will be able to.

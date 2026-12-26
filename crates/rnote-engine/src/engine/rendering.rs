@@ -176,6 +176,7 @@ impl Engine {
         snapshot.transform(Some(&camera_transform));
         self.draw_document_shadow_to_gtk_snapshot(snapshot);
         self.draw_background_to_gtk_snapshot(snapshot)?;
+        self.draw_paper_ruling_to_gtk_snapshot(snapshot)?;
         self.draw_format_borders_to_gtk_snapshot(snapshot)?;
         self.draw_origin_indicator_to_gtk_snapshot(snapshot)?;
         self.store
@@ -194,6 +195,7 @@ impl Engine {
         */
         self.penholder
             .draw_on_doc_to_gtk_snapshot(snapshot, &engine_view!(self))?;
+        self.draw_loupe_to_gtk_snapshot(snapshot)?;
 
         if self.config.read().visual_debug {
             snapshot.save();
@@ -262,6 +264,144 @@ impl Engine {
         }
 
         snapshot.pop();
+        Ok(())
+    }
+
+    /// Lines, header, footer and margin of the paper ruling, drawn per page.
+    #[cfg(feature = "ui")]
+    fn draw_paper_ruling_to_gtk_snapshot(&self, snapshot: &gtk4::Snapshot) -> anyhow::Result<()> {
+        use crate::ext::{GdkRGBAExt, GrapheneRectExt};
+        use gtk4::{gdk, graphene, prelude::*};
+        use p2d::bounding_volume::BoundingVolume;
+        use rnote_compose::SplitOrder;
+        use rnote_compose::ext::AabbExt;
+
+        let background = &self.document.config.background;
+        let Some(ruling) = background.ruling() else {
+            return Ok(());
+        };
+        let page_size = self.document.config.format.size();
+        if page_size[0] <= 0.0 || page_size[1] <= 0.0 {
+            return Ok(());
+        }
+
+        // Whole device pixels, so that thin lines neither vanish nor change thickness
+        let device_px = 1.0 / (self.camera.total_zoom() * self.camera.scale_factor());
+        let width = (ruling.line_width / device_px).round().max(1.0) * device_px;
+        let spacing = background.pattern_size[1];
+        let draw_lines = spacing / device_px >= 4.0;
+        let line_color = gdk::RGBA::from_compose_color(background.pattern_color);
+        let margin_color = gdk::RGBA::from_compose_color(ruling.margin_color);
+        let viewport = self.camera.viewport();
+        let doc_bounds = self.document.bounds();
+
+        snapshot.push_clip(&graphene::Rect::from_p2d_aabb(doc_bounds));
+
+        for page in doc_bounds.split_extended_origin_aligned(page_size, SplitOrder::default()) {
+            if !page.intersects(&viewport) {
+                continue;
+            }
+            let page_width = page.extents()[0];
+
+            if draw_lines {
+                for offset in ruling.line_offsets(page.extents()[1], spacing) {
+                    let y = page.mins[1] + offset - width * 0.5;
+                    if y + width < viewport.mins[1] || y > viewport.maxs[1] {
+                        continue;
+                    }
+                    snapshot.append_color(
+                        &line_color,
+                        &graphene::Rect::new(
+                            page.mins[0] as f32,
+                            y as f32,
+                            page_width as f32,
+                            width as f32,
+                        ),
+                    );
+                }
+            }
+
+            snapshot.append_color(
+                &margin_color,
+                &graphene::Rect::new(
+                    (page.mins[0] + ruling.margin - width * 0.5) as f32,
+                    page.mins[1] as f32,
+                    width as f32,
+                    page.extents()[1] as f32,
+                ),
+            );
+
+            let first_page = page.mins[0] <= doc_bounds.mins[0] + 1.0
+                && page.mins[1] <= doc_bounds.mins[1] + 1.0;
+            if let Some(title) = self.page_title.as_ref().filter(|_| first_page) {
+                let px = (self.camera.total_zoom() * self.camera.scale_factor()).clamp(0.5, 8.0);
+                Self::draw_page_title(snapshot, title, page.maxs[0], page.mins[1], px)?;
+            }
+        }
+
+        snapshot.pop();
+        Ok(())
+    }
+
+    /// The pill of the page title, its top right corner at (right - 22, top + 16),
+    /// drawn with cairo into a texture at `px` device pixels per document unit.
+    #[cfg(feature = "ui")]
+    fn draw_page_title(
+        snapshot: &gtk4::Snapshot,
+        title: &str,
+        right: f64,
+        top: f64,
+        px: f64,
+    ) -> anyhow::Result<()> {
+        use crate::ext::GrapheneRectExt;
+        use gtk4::{graphene, prelude::*};
+        use std::f64::consts::FRAC_PI_2;
+        const FONT: f64 = 22.0;
+        const HEIGHT: f64 = 48.0;
+        const PAD: f64 = 22.0;
+        const EDGE: f64 = 2.0;
+
+        let font = |cx: &cairo::Context| {
+            cx.select_font_face("Noto Sans", cairo::FontSlant::Normal, cairo::FontWeight::Normal);
+            cx.set_font_size(FONT);
+        };
+        let measure = cairo::Context::new(cairo::ImageSurface::create(cairo::Format::ARgb32, 1, 1)?)?;
+        font(&measure);
+        let text = measure.text_extents(title)?;
+        let w = text.x_advance() + 2.0 * PAD;
+        let bounds = Aabb::new(
+            na::point![right - 22.0 - w - EDGE, top + 16.0 - EDGE],
+            na::point![right - 22.0 + EDGE, top + 16.0 + HEIGHT + EDGE],
+        );
+
+        let surface = cairo::ImageSurface::create(
+            cairo::Format::ARgb32,
+            (bounds.extents()[0] * px).ceil() as i32,
+            (bounds.extents()[1] * px).ceil() as i32,
+        )?;
+        {
+            let cx = cairo::Context::new(&surface)?;
+            cx.scale(px, px);
+            let (x, y, r) = (EDGE, EDGE, HEIGHT * 0.5);
+            cx.new_sub_path();
+            cx.arc(x + w - r, y + r, r, -FRAC_PI_2, FRAC_PI_2);
+            cx.arc(x + r, y + r, r, FRAC_PI_2, 3.0 * FRAC_PI_2);
+            cx.close_path();
+            cx.set_source_rgb(0x1a as f64 / 255.0, 0.0, 0x26 as f64 / 255.0);
+            cx.fill_preserve()?;
+            cx.set_source_rgb(0x61 as f64 / 255.0, 0.0, 0x8a as f64 / 255.0);
+            cx.set_line_width(2.0);
+            cx.stroke()?;
+            font(&cx);
+            cx.set_source_rgb(0xd7 as f64 / 255.0, 0xa6 as f64 / 255.0, 0xf0 as f64 / 255.0);
+            cx.move_to(
+                x + PAD - text.x_bearing(),
+                y + r - text.y_bearing() - text.height() * 0.5,
+            );
+            cx.show_text(title)?;
+        }
+        let texture = Image::try_from_cairo_surface(surface, bounds)?.to_memtexture()?;
+        snapshot.append_texture(&texture, &graphene::Rect::from_p2d_aabb(bounds));
         Ok(())
     }
 

@@ -1,4 +1,5 @@
 // Imports
+use rnote_compose::Color;
 use crate::store::chrono_comp::StrokeLayer;
 use rand::{RngExt, SeedableRng};
 use rnote_compose::Style;
@@ -132,7 +133,9 @@ impl BrushConfig {
     pub(crate) fn style_for_current_options(&self) -> Style {
         match &self.style {
             BrushStyle::Marker => {
-                let MarkerOptions(options) = self.marker_options.clone();
+                let MarkerOptions(mut options) = self.marker_options.clone();
+                // always the same violet, half transparent, whatever color is active
+                options.stroke_color = Some(Color::new(0.380, 0.0, 0.541, 0.5));
 
                 Style::Smooth(options)
             }

@@ -32,7 +32,7 @@
 }
 
 .canvas_scroller {
-    background-color: rgba(120, 120, 130, 0.2);
+    background-color: #000000;
 }
 
 .modifiernode {
@@ -229,7 +229,7 @@ from https://gitlab.com/posidon_software/paper/-/blob/main/src/css/style.css
 .overlay_toolbar {
     padding: 6px;
     border-radius: 12px;
-    background-color: @window_bg_color;
+    background-color: #000000;
     border: 1px solid @borders;
     box-shadow: 0px 3px 6px @shade_color;
 }
@@ -237,7 +237,7 @@ from https://gitlab.com/posidon_software/paper/-/blob/main/src/css/style.css
 .overlay_toolbar_scrollable {
     padding: 0px;
     border-radius: 12px;
-    background-color: @window_bg_color;
+    background-color: #000000;
     border: 1px solid @borders;
     box-shadow: 0px 3px 6px @shade_color;
 }
@@ -246,4 +246,109 @@ toast {
     margin-bottom: 72px;
     margin-left: 72px;
     margin-right: 72px;
+}
+
+window {
+    --headerbar-bg-color: #000000;
+    --headerbar-backdrop-color: #000000;
+}
+
+toolbarview > .top-bar,
+headerbar,
+headerbar:backdrop {
+    background-color: #000000;
+}
+
+taboverview {
+    border-right: 2px solid #61008a;
+}
+
+windowcontrols > button > image {
+    background-color: transparent;
+}
+windowcontrols > button:hover > image {
+    background-color: #1a0026;
+}
+
+.overlay_toolbar button:not(.colorpad):not(.colorsetter),
+.overlay_toolbar_scrollable button:not(.colorpad):not(.colorsetter),
+.overlay_toolbar_scrollable spinbutton,
+.overlay_toolbar_scrollable spinbutton > button,
+.overlay_toolbar_scrollable spinbutton > text,
+headerbar button {
+    background-color: transparent;
+    box-shadow: none;
+}
+.overlay_toolbar button:not(.colorpad):not(.colorsetter):hover,
+.overlay_toolbar_scrollable button:not(.colorpad):not(.colorsetter):hover,
+headerbar button:hover {
+    background-color: #1a0026;
+}
+.overlay_toolbar button:not(.colorpad):not(.colorsetter):checked,
+.overlay_toolbar_scrollable button:not(.colorpad):not(.colorsetter):checked,
+headerbar button:checked {
+    background-color: #2a0040;
+}
+
+.overlay_toolbar,
+.overlay_toolbar_scrollable {
+    border-color: #1a0026;
+    box-shadow: none;
+}
+
+:root {
+    --window-bg-color: #000000;
+    --view-bg-color: #000000;
+    --popover-bg-color: #000000;
+    --card-bg-color: #000000;
+    --dialog-bg-color: #000000;
+    --sidebar-bg-color: #000000;
+}
+
+.overlay_toolbar button,
+.overlay_toolbar_scrollable button,
+.overlay_toolbar_scrollable spinbutton,
+headerbar button,
+windowcontrols button {
+    color: #9b5de5;
+}
+
+.barre {
+    transition: opacity 250ms ease-out;
+}
+.barre.cachee {
+    opacity: 0;
+}
+
+dialog.alert button.suggested,
+dialog.alert button.suggested-action {
+    background-color: #61008a;
+    color: #ffffff;
+}
+
+button.gros-annuler {
+    min-width: 46px;
+    min-height: 46px;
+    border-radius: 999px;
+    background: transparent;
+    border: 1.5px solid alpha(#9b5de5, 0.55);
+    color: alpha(#9b5de5, 0.8);
+    -gtk-icon-size: 20px;
+    box-shadow: none;
+}
+
+button.gros-annuler.retablir {
+    min-width: 36px;
+    min-height: 36px;
+    -gtk-icon-size: 16px;
+}
+
+calendar.brouillons > grid > label.day-number:checked {
+    color: #9b5de5;
+    background-color: #1a0026;
+    font-weight: bold;
+}
+
+calendar.brouillons > grid > label.day-number:selected {
+    background-color: #2a0040;
 }

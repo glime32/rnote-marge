@@ -639,16 +639,44 @@ impl RnAppWindow {
                 wrapper.workaround_cancel_kinetic_scrolling_for_zoom();
 
                 let canvas = wrapper.canvas();
-                let viewport_center = canvas.engine_ref().camera.viewport_center();
+                let mut viewport_center = canvas.engine_ref().camera.viewport_center();
+                let mut width = canvas.engine_ref().document.config.format.width();
+                if width > 1.5 * 793.701 {
+                    let x = canvas
+                        .engine_ref()
+                        .last_stroke_bounds()
+                        .map_or(0.0, |b| b.center()[0]);
+                    let page = (x / width).floor() * width;
+                    let half = if x - page >= width * 0.5 { 1.0 } else { 0.0 };
+                    width *= 0.5;
+                    viewport_center[0] = page + (half + 0.5) * width;
+                }
                 let new_zoom = f64::from(wrapper.scroller().width())
-                    / (wrapper.canvas().engine_ref().document.config.format.width()
-                        + 2.0 * Camera::OVERSHOOT_HORIZONTAL);
+                    / (width + 2.0 * Camera::OVERSHOOT_HORIZONTAL);
                 let mut widget_flags = canvas.engine_mut().zoom_w_timeout(new_zoom);
                 widget_flags |= canvas
                     .engine_mut()
                     .camera
                     .set_viewport_center(viewport_center);
-                appwindow.handle_widget_flags(widget_flags, &canvas)
+                appwindow.handle_widget_flags(widget_flags, &canvas);
+                if width < canvas.engine_ref().document.config.format.width() {
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(250),
+                        clone!(
+                            #[weak]
+                            appwindow,
+                            #[weak]
+                            canvas,
+                            move || {
+                                let widget_flags = canvas
+                                    .engine_mut()
+                                    .camera
+                                    .set_viewport_center(viewport_center);
+                                appwindow.handle_widget_flags(widget_flags, &canvas);
+                            }
+                        ),
+                    );
+                }
             }
         ));
 
@@ -714,6 +742,84 @@ impl RnAppWindow {
                 appwindow.handle_widget_flags(widget_flags, &canvas);
             }
         ));
+
+        let action_insert_space = gio::SimpleAction::new("inserer-espace", None);
+        self.add_action(&action_insert_space);
+        action_insert_space.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_, _| {
+                let overlays = appwindow.overlays();
+                overlays
+                    .penssidebar()
+                    .tools_page()
+                    .set_tool_style(rnote_engine::pens::pensconfig::toolsconfig::ToolStyle::VerticalSpace);
+                overlays.penpicker().tools_toggle().set_active(true);
+            }
+        ));
+
+        let action_last_stroke = gio::SimpleAction::new("dernier-trait", None);
+        self.add_action(&action_last_stroke);
+        action_last_stroke.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_, _| {
+                let Some(canvas) = appwindow.active_tab_canvas() else {
+                    return;
+                };
+                let widget_flags = canvas.engine_mut().camera_to_last_stroke();
+                appwindow.handle_widget_flags(widget_flags, &canvas);
+            }
+        ));
+
+        let action_enonce = gio::SimpleAction::new("coller-enonce", None);
+        self.add_action(&action_enonce);
+        action_enonce.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_, _| {
+                glib::spawn_future_local(clone!(
+                    #[weak]
+                    appwindow,
+                    async move {
+                        super::enonce::coller(&appwindow).await;
+                    }
+                ));
+            }
+        ));
+
+        let action_full = gio::SimpleAction::new("plein-ecran", None);
+        self.add_action(&action_full);
+        action_full.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_, _| appwindow.maximize()
+        ));
+        let action_half = gio::SimpleAction::new("demi-ecran", None);
+        self.add_action(&action_half);
+        action_half.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_, _| appwindow.unmaximize()
+        ));
+
+        let action_loupe = gio::SimpleAction::new_stateful("loupe", None, &false.to_variant());
+        self.add_action(&action_loupe);
+        action_loupe.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |action, _| {
+                let Some(canvas) = appwindow.active_tab_canvas() else {
+                    return;
+                };
+                let widget_flags = canvas.engine_mut().loupe_toggle();
+                action.set_state(&canvas.engine_ref().loupe_active().to_variant());
+                appwindow.handle_widget_flags(widget_flags, &canvas);
+            }
+        ));
+        self.setup_loupe_button();
+        self.setup_chrono();
+        self.setup_calendrier();
 
         // Remove page from doc in fixed size mode
         action_remove_page_from_doc.connect_activate(clone!(
@@ -1447,4 +1553,37 @@ async fn collect_clipboard_data(input_stream: InputStream) -> Vec<u8> {
         }
     }
     acc
+}
+
+impl RnAppWindow {
+    /// Loupe on/off : in the bottom bar, or in the header with `haut` in ~/.config/rnote-marge/loupe.
+    /// Never on the left, under the palm.
+    fn setup_loupe_button(&self) {
+        let path = glib::user_config_dir().join("rnote-marge").join("loupe");
+        let place = std::fs::read_to_string(path).unwrap_or_default();
+        let button = gtk4::ToggleButton::builder()
+            .icon_name("zoom-in-symbolic")
+            .tooltip_text("Loupe d'écriture")
+            .action_name("win.loupe")
+            .build();
+        match place.trim() {
+            "aucun" => {}
+            "haut" => {
+                use gtk4::subclass::prelude::ObjectSubclassIsExt;
+                self.main_header().imp().right_buttons_box.prepend(&button);
+            }
+            _ => {
+                button.add_css_class("flat");
+                if let Some(bar) = self
+                    .overlays()
+                    .penpicker()
+                    .undo_button()
+                    .parent()
+                    .and_downcast::<gtk4::Box>()
+                {
+                    bar.append(&button);
+                }
+            }
+        }
+    }
 }

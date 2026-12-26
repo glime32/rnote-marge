@@ -168,7 +168,7 @@ impl DrawableOnDoc for Eraser {
                     .config
                     .pens_config
                     .eraser_config
-                    .eraser_bounds(*current_element),
+                    .eraser_bounds(*current_element, engine_view.camera.total_zoom()),
             ),
         }
     }
@@ -192,7 +192,7 @@ impl DrawableOnDoc for Eraser {
                     .config
                     .pens_config
                     .eraser_config
-                    .eraser_bounds(*current_element);
+                    .eraser_bounds(*current_element, engine_view.camera.total_zoom());
 
                 let fill_rect = bounds.to_kurbo_rect();
                 let outline_rect = bounds.tightened(outline_width * 0.5).to_kurbo_rect();
@@ -205,7 +205,7 @@ impl DrawableOnDoc for Eraser {
                     .config
                     .pens_config
                     .eraser_config
-                    .eraser_bounds(*current_element);
+                    .eraser_bounds(*current_element, engine_view.camera.total_zoom());
 
                 let fill_rect = bounds.to_kurbo_rect();
                 let outline_rect = bounds.tightened(outline_width * 0.5).to_kurbo_rect();
@@ -231,7 +231,7 @@ fn erase(element: Element, engine_view: &mut EngineViewMut) -> WidgetFlags {
                     .config
                     .pens_config
                     .eraser_config
-                    .eraser_bounds(element),
+                    .eraser_bounds(element, engine_view.camera.total_zoom()),
                 engine_view.camera.viewport(),
             );
         }
@@ -241,7 +241,7 @@ fn erase(element: Element, engine_view: &mut EngineViewMut) -> WidgetFlags {
                     .config
                     .pens_config
                     .eraser_config
-                    .eraser_bounds(element),
+                    .eraser_bounds(element, engine_view.camera.total_zoom()),
                 engine_view.camera.viewport(),
             );
             widget_flags |= wf;

@@ -150,6 +150,52 @@ impl RnOverlays {
 
         self.setup_colorpicker(appwindow);
         self.setup_tabview(appwindow);
+        self.setup_big_undo();
+    }
+
+    /// A big round undo button over the page, with a smaller redo button beside it. Its place is read from ~/.config/rnote-marge/annuler:
+    /// bas-droite (default), haut-droite, bas-gauche or aucun.
+    fn setup_big_undo(&self) {
+        let path = glib::user_config_dir().join("rnote-marge").join("annuler");
+        let (halign, valign) = match std::fs::read_to_string(path).unwrap_or_default().trim() {
+            "aucun" => return,
+            "haut-droite" => (gtk4::Align::End, gtk4::Align::Start),
+            "bas-gauche" => (gtk4::Align::Start, gtk4::Align::End),
+            _ => (gtk4::Align::End, gtk4::Align::End),
+        };
+        let undo = gtk4::Button::builder()
+            .icon_name("edit-undo-symbolic")
+            .action_name("win.undo")
+            .tooltip_text("Annuler")
+            .valign(gtk4::Align::Center)
+            .build();
+        undo.add_css_class("gros-annuler");
+        let redo = gtk4::Button::builder()
+            .icon_name("edit-redo-symbolic")
+            .action_name("win.redo")
+            .tooltip_text("Rétablir")
+            .valign(gtk4::Align::Center)
+            .build();
+        redo.add_css_class("gros-annuler");
+        redo.add_css_class("retablir");
+        let boutons = gtk4::Box::builder()
+            .spacing(20)
+            .halign(halign)
+            .valign(valign)
+            .margin_start(24)
+            .margin_end(24)
+            .margin_top(96)
+            .margin_bottom(96)
+            .build();
+        // undo stays on the outer edge, under the thumb
+        if halign == gtk4::Align::End {
+            boutons.append(&redo);
+            boutons.append(&undo);
+        } else {
+            boutons.append(&undo);
+            boutons.append(&redo);
+        }
+        self.imp().toolbar_overlay.add_overlay(&boutons);
     }
 
     fn setup_colorpicker(&self, appwindow: &RnAppWindow) {

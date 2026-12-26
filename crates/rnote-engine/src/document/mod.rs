@@ -99,6 +99,13 @@ impl Document {
         }
     }
 
+    /// The background with the page size, which the paper ruling needs when exporting.
+    pub(crate) fn background_for_export(&self) -> Background {
+        let mut background = self.config.background;
+        background.page_size = Some(self.config.format.size());
+        background
+    }
+
     pub(crate) fn resize_to_fit_content(
         &mut self,
         store: &StrokeStore,
@@ -177,11 +184,14 @@ impl Document {
     ///
     /// Returns false when not in fixed-size layout.
     pub(crate) fn add_page_fixed_size(&mut self) -> bool {
-        if self.config.layout != Layout::FixedSize {
+        if !matches!(
+            self.config.layout,
+            Layout::FixedSize | Layout::ContinuousVertical
+        ) {
             return false;
         }
         let format_height = self.config.format.height();
-        let new_doc_height = self.height + format_height;
+        let new_doc_height = (self.height / format_height).round() * format_height + format_height;
         self.height = new_doc_height;
         true
     }
@@ -221,8 +231,12 @@ impl Document {
     /// Returns true if a resize happened.
     #[must_use = "Determines if the resize flag should be set"]
     fn resize_doc_continuous_vertical_layout(&mut self, store: &StrokeStore) -> bool {
-        let padding_bottom = self.config.format.height();
-        let new_height = store.calc_height() + padding_bottom;
+        // whole pages, one blank page after the content, and pages added by hand are kept
+        let page = self.config.format.height();
+        let pages = ((store.calc_height() + page) / page)
+            .ceil()
+            .max((self.height / page).round());
+        let new_height = pages * page;
         let new_width = self.config.format.width();
 
         set_dimensions_checked(
@@ -357,7 +371,12 @@ impl Document {
         let pos_snapped_document = snap_to_grid(pos, doc_format_size);
         let pos_snapped_pattern = match pattern_style {
             PatternStyle::None => pos,
-            PatternStyle::Lines => snap_to_line(pos, pattern_size[1]),
+            PatternStyle::Lines => match self.config.background.ruling() {
+                Some(ruling) => {
+                    snap_to_ruled_line(pos, doc_format_size[1], ruling.header, pattern_size[1])
+                }
+                None => snap_to_line(pos, pattern_size[1]),
+            },
             PatternStyle::Grid | PatternStyle::Dots => snap_to_grid(pos, pattern_size),
             PatternStyle::IsometricGrid | PatternStyle::IsometricDots => {
                 snap_to_isometric_pattern(pos, pattern_size[1])
@@ -386,6 +405,17 @@ fn snap_to_grid(pos: na::Vector2<f64>, grid_size: na::Vector2<f64>) -> na::Vecto
 fn snap_to_line(pos: na::Vector2<f64>, line_spacing: f64) -> na::Vector2<f64> {
     let line_pos = pos[1] / line_spacing;
     na::vector![pos[0], line_spacing * line_pos.round()]
+}
+
+fn snap_to_ruled_line(
+    pos: na::Vector2<f64>,
+    page_height: f64,
+    header: f64,
+    line_spacing: f64,
+) -> na::Vector2<f64> {
+    let page_top = (pos[1] / page_height).floor() * page_height;
+    let line_pos = ((pos[1] - page_top - header) / line_spacing).round().max(0.0);
+    na::vector![pos[0], page_top + header + line_spacing * line_pos]
 }
 
 fn snap_to_isometric_pattern(pos: na::Vector2<f64>, spacing: f64) -> na::Vector2<f64> {

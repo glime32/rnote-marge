@@ -37,6 +37,9 @@ pub struct EraserConfig {
     pub width: f64,
     #[serde(rename = "style")]
     pub style: EraserStyle,
+    /// Keeps the same size on screen at any zoom.
+    #[serde(rename = "keep_screen_size")]
+    pub keep_screen_size: bool,
 }
 
 impl Default for EraserConfig {
@@ -44,6 +47,7 @@ impl Default for EraserConfig {
         Self {
             width: Self::WIDTH_DEFAULT,
             style: EraserStyle::default(),
+            keep_screen_size: true,
         }
     }
 }
@@ -53,7 +57,12 @@ impl EraserConfig {
     pub const WIDTH_MAX: f64 = 500.0;
     pub const WIDTH_DEFAULT: f64 = 12.0;
 
-    pub(crate) fn eraser_bounds(&self, element: Element) -> Aabb {
-        Aabb::from_half_extents(element.pos.into(), na::Vector2::repeat(self.width * 0.5))
+    pub(crate) fn eraser_bounds(&self, element: Element, zoom: f64) -> Aabb {
+        let width = if self.keep_screen_size {
+            self.width / zoom
+        } else {
+            self.width
+        };
+        Aabb::from_half_extents(element.pos.into(), na::Vector2::repeat(width * 0.5))
     }
 }

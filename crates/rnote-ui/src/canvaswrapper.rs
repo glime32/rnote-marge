@@ -7,12 +7,144 @@ use gtk4::{
     prelude::*, subclass::prelude::*,
 };
 use once_cell::sync::Lazy;
-use rnote_compose::penevent::ShortcutKey;
-use rnote_engine::Camera;
+use rnote_compose::penevent::{PenProgress, ShortcutKey};
+use rnote_engine::{Camera, WidgetFlags};
 use rnote_engine::ext::GraphenePointExt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// A quick double tap with one finger fits the page to the window width.
+#[derive(Debug, Default)]
+struct FingerTaps {
+    fingers: Vec<(usize, (f64, f64))>,
+    most: usize,
+    start: Option<Instant>,
+    spoiled: bool,
+    last_single: Option<(Instant, (f64, f64))>,
+    // where each finger started and where it is, for the three-finger swipe
+    paths: Vec<(usize, (f64, f64), (f64, f64))>,
+    // the resting palm taps too: no double tap while the pen is near or just after it
+    pen: Option<Instant>,
+    pen_near: bool,
+}
+
+impl FingerTaps {
+    const MAX_TIME: Duration = Duration::from_millis(400);
+    const MAX_SPREAD: Duration = Duration::from_millis(250);
+    const MAX_MOVE: f64 = 24.0;
+    const DOUBLE_TAP: Duration = Duration::from_millis(350);
+    const SWIPE: f64 = 100.0;
+    const SWIPE_TIME: Duration = Duration::from_millis(1000);
+    const PEN_QUIET: Duration = Duration::from_millis(1500);
+    /// The double tap waits this long: the palm often lands just before the pen comes near.
+    const CONFIRM: Duration = Duration::from_millis(300);
+
+    fn pen_since(&self, t: Instant) -> bool {
+        self.pen_near || self.pen.is_some_and(|p| p + Self::PEN_QUIET >= t)
+    }
+
+    fn handle(&mut self, event: &gdk::Event) -> Option<&'static str> {
+        let kind = event.event_type();
+        if event.device_tool().is_some()
+            || event
+                .device()
+                .is_some_and(|d| d.source() == gdk::InputSource::Pen)
+        {
+            match kind {
+                gdk::EventType::ProximityIn => self.pen_near = true,
+                gdk::EventType::ProximityOut => self.pen_near = false,
+                _ => {}
+            }
+            self.pen = Some(Instant::now());
+            return None;
+        }
+        if !matches!(
+            kind,
+            gdk::EventType::TouchBegin
+                | gdk::EventType::TouchUpdate
+                | gdk::EventType::TouchEnd
+                | gdk::EventType::TouchCancel
+        ) {
+            return None;
+        }
+        let id = event.event_sequence().as_ptr() as usize;
+        let pos = event.position().unwrap_or_default();
+        let now = Instant::now();
+        match kind {
+            gdk::EventType::TouchBegin => {
+                if self.fingers.is_empty() {
+                    *self = Self {
+                        start: Some(now),
+                        last_single: self.last_single,
+                        pen: self.pen,
+                        pen_near: self.pen_near,
+                        ..Self::default()
+                    };
+                } else if self
+                    .start
+                    .is_some_and(|s| now.duration_since(s) > Self::MAX_SPREAD)
+                {
+                    self.spoiled = true;
+                }
+                self.fingers.push((id, pos));
+                self.paths.push((id, pos, pos));
+                self.most = self.most.max(self.fingers.len());
+            }
+            gdk::EventType::TouchUpdate => {
+                if let Some(path) = self.paths.iter_mut().find(|(i, ..)| *i == id) {
+                    path.2 = pos;
+                }
+                if let Some((_, p)) = self.fingers.iter().find(|(i, _)| *i == id) {
+                    if (pos.0 - p.0).hypot(pos.1 - p.1) > Self::MAX_MOVE {
+                        self.spoiled = true;
+                    }
+                }
+            }
+            _ => {
+                // a cancel comes when the zoom gesture claims the fingers, it still ends the tap
+                self.fingers.retain(|(i, _)| *i != id);
+                if self.fingers.is_empty()
+                    && self.most == 3
+                    && self.paths.len() == 3
+                    && self.start.is_some_and(|s| now.duration_since(s) <= Self::SWIPE_TIME)
+                {
+                    let dy = self.paths.iter().map(|(_, a, b)| b.1 - a.1).sum::<f64>() / 3.0;
+                    let dx = self.paths.iter().map(|(_, a, b)| b.0 - a.0).sum::<f64>() / 3.0;
+                    self.start = None;
+                    if dy.abs() > Self::SWIPE && dy.abs() > 2.0 * dx.abs() {
+                        return Some(if dy < 0.0 { "win.plein-ecran" } else { "win.demi-ecran" });
+                    }
+                }
+                if self.fingers.is_empty()
+                    && !self.spoiled
+                    && self
+                        .start
+                        .is_some_and(|s| now.duration_since(s) <= Self::MAX_TIME)
+                {
+                    self.start = None;
+                    return match self.most {
+                        1 => match self.last_single.take() {
+                            Some((t, p))
+                                if now.duration_since(t) <= Self::DOUBLE_TAP
+                                    && (pos.0 - p.0).hypot(pos.1 - p.1) <= Self::MAX_MOVE * 2.0
+                                    && !self.pen_since(t) =>
+                            {
+                                Some("win.zoom-fit-width")
+                            }
+                            _ => {
+                                self.last_single = Some((now, pos));
+                                None
+                            }
+                        },
+                        _ => None,
+                    };
+                }
+            }
+        }
+        None
+    }
+}
 
 #[derive(Debug, Default)]
 struct Connections {
@@ -200,6 +332,47 @@ mod imp {
                 .group_with(&self.canvas_zoom_gesture);
 
             self.setup_input();
+
+            let finger_taps = gtk4::EventControllerLegacy::new();
+            finger_taps.set_propagation_phase(PropagationPhase::Capture);
+            let taps = Rc::new(RefCell::new(FingerTaps::default()));
+            finger_taps.connect_event(clone!(
+                #[weak(rename_to=canvaswrapper)]
+                obj,
+                #[upgrade_or]
+                glib::Propagation::Proceed,
+                move |_, event| {
+                    if !canvaswrapper.canvas().touch_drawing() {
+                        let action = taps.borrow_mut().handle(event);
+                        match action {
+                            Some("win.zoom-fit-width") => {
+                                let tapped = Instant::now();
+                                glib::timeout_add_local_once(
+                                    FingerTaps::CONFIRM,
+                                    clone!(
+                                        #[weak]
+                                        canvaswrapper,
+                                        #[strong]
+                                        taps,
+                                        move || {
+                                            if !taps.borrow().pen_since(tapped) {
+                                                let _ = canvaswrapper
+                                                    .activate_action("win.zoom-fit-width", None);
+                                            }
+                                        }
+                                    ),
+                                );
+                            }
+                            Some(action) => {
+                                let _ = canvaswrapper.activate_action(action, None);
+                            }
+                            None => {}
+                        }
+                    }
+                    glib::Propagation::Proceed
+                }
+            ));
+            obj.add_controller(finger_taps);
 
             let canvas_touch_drawing_handler = self.canvas.connect_notify_local(
                 Some("touch-drawing"),
@@ -429,8 +602,7 @@ mod imp {
                     obj,
                     move |_, x, y| {
                         let canvas = canvaswrapper.canvas();
-                        let new_offset = touch_drag_start.get() - na::vector![x, y];
-                        let widget_flags = canvas.engine_mut().camera_set_offset_expand(new_offset);
+                        let new_offset = touch_drag_start.get() - na::vector![x, y];                        let widget_flags = canvas.engine_mut().camera_set_offset_expand(new_offset);
                         canvas.emit_handle_widget_flags(widget_flags);
                     }
                 ));
@@ -447,6 +619,84 @@ mod imp {
                             .emit_handle_widget_flags(widget_flags);
                     }
                 ));
+            }
+
+            // Fling after a touch drag: GTK's own fling (friction 4) is stopped and replaced
+            // by one with friction 6, which goes two thirds as far. The finger is followed here,
+            // in the capture phase, because GTK's gestures cancel each other's sequences.
+            {
+                let fling: Rc<RefCell<Option<gtk4::TickCallbackId>>> = Rc::default();
+                // the finger's recent positions (ms, x, y); None once a second finger joins
+                let track: RefCell<Option<Vec<(u32, f64, f64)>>> = RefCell::new(None);
+                let fingers = Cell::new(0_u32);
+                let follow = gtk4::EventControllerLegacy::new();
+                follow.set_propagation_phase(PropagationPhase::Capture);
+                follow.connect_event(clone!(
+                    #[strong]
+                    fling,
+                    #[weak(rename_to=canvaswrapper)]
+                    obj,
+                    #[upgrade_or]
+                    glib::Propagation::Proceed,
+                    move |_, event| {
+                        let pos = event.position().unwrap_or_default();
+                        let sample = (event.time(), pos.0, pos.1);                        match event.event_type() {
+                            gdk::EventType::TouchBegin => {
+                                if let Some(id) = fling.take() {
+                                    id.remove();
+                                }
+                                fingers.set(fingers.get() + 1);
+                                track.replace((fingers.get() == 1).then(|| vec![sample]));
+                            }
+                            gdk::EventType::TouchUpdate => {
+                                if let Some(t) = track.borrow_mut().as_mut() {
+                                    t.push(sample);
+                                    t.retain(|s| sample.0.wrapping_sub(s.0) <= 100);
+                                }
+                            }
+                            gdk::EventType::TouchEnd | gdk::EventType::TouchCancel => {
+                                fingers.set(fingers.get().saturating_sub(1));
+                                let Some(t) = track.take() else {
+                                    return glib::Propagation::Proceed;
+                                };
+                                let (first, last) = (t[0], t[t.len() - 1]);
+                                let dt = last.0.wrapping_sub(first.0) as f64 / 1000.0;
+                                if event.event_type() == gdk::EventType::TouchCancel
+                                    || sample.0.wrapping_sub(last.0) > 60
+                                    || dt < 0.02
+                                    || !canvaswrapper.scroller().is_kinetic_scrolling()
+                                {
+                                    return glib::Propagation::Proceed;
+                                }
+                                let speed = na::vector![first.1 - last.1, first.2 - last.2] / dt;
+                                if speed.norm() < 100.0 {
+                                    return glib::Propagation::Proceed;
+                                }
+                                // after GTK has started its own fling
+                                glib::idle_add_local_once(clone!(
+                                    #[strong]
+                                    fling,
+                                    #[weak]
+                                    canvaswrapper,
+                                    move || {
+                                        canvaswrapper
+                                            .imp()
+                                            .workaround_cancel_kinetic_scrolling_for_zoom();
+                                        let id = fling_tick(
+                                            &canvaswrapper.canvas(),
+                                            speed,
+                                            fling.clone(),
+                                        );
+                                        fling.replace(Some(id));
+                                    }
+                                ));
+                            }
+                            _ => {}
+                        }
+                        glib::Propagation::Proceed
+                    }
+                ));
+                obj.add_controller(follow);
             }
 
             // Move Canvas with middle mouse button
@@ -1003,4 +1253,40 @@ impl RnCanvasWrapper {
     pub(crate) fn connect_to_tab_page(&self, page: &adw::TabPage) {
         self.canvas().connect_to_tab_page(page);
     }
+}
+
+/// The view keeps moving after the finger lets go, slowing down at friction 6 (GTK: 4),
+/// and stops when the tip writes or the view cannot go further.
+fn fling_tick(
+    canvas: &RnCanvas,
+    speed: na::Vector2<f64>,
+    fling: Rc<RefCell<Option<gtk4::TickCallbackId>>>,
+) -> gtk4::TickCallbackId {
+    const FRICTION: f64 = 6.0;
+    let speed = Cell::new(speed);
+    let last = Cell::new(None::<i64>);
+    canvas.add_tick_callback(move |canvas, clock| {
+        let now = clock.frame_time();
+        let dt = last
+            .replace(Some(now))
+            .map_or(0.0, |t| (now - t) as f64 / 1e6);
+        let v = speed.get() * (-FRICTION * dt).exp();
+        speed.set(v);
+        let offset = canvas.engine_ref().camera.offset();
+        let writing =
+            canvas.engine_ref().penholder.current_pen_progress() == PenProgress::InProgress;
+        let mut widget_flags = WidgetFlags::default();
+        if !writing {
+            widget_flags |= canvas.engine_mut().camera_set_offset_expand(offset + v * dt);
+        }
+        let stuck = dt > 0.0 && canvas.engine_ref().camera.offset() == offset;
+        if writing || stuck || v.norm() < 20.0 {
+            fling.take();
+            widget_flags |= canvas.engine_mut().update_rendering_current_viewport();
+            canvas.emit_handle_widget_flags(widget_flags);
+            return glib::ControlFlow::Break;
+        }
+        canvas.emit_handle_widget_flags(widget_flags);
+        glib::ControlFlow::Continue
+    })
 }

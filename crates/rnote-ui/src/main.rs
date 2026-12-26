@@ -83,6 +83,7 @@ fn main() -> glib::ExitCode {
         eprintln!("failed to setup gresources, Err: {e:?}");
     }
 
+    rnote_engine::carnet::open(config::APP_VERSION);
     let app = RnApp::new();
 
     // window specific workaround for shadow that intercept mouse clicks outside the window

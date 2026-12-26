@@ -786,6 +786,10 @@ impl RnSettingsPanel {
                     .document_config_preset_mut()
                     .background
                     .pattern_color = doc_config.background.pattern_color;
+                appwindow
+                    .document_config_preset_mut()
+                    .background
+                    .paper_ruling = doc_config.background.paper_ruling;
                 appwindow.document_config_preset_mut().format.show_borders =
                     doc_config.format.show_borders;
                 appwindow
@@ -820,6 +824,8 @@ impl RnSettingsPanel {
                     doc_config.background.pattern_size;
                 canvas.engine_mut().document.config.background.pattern_color =
                     doc_config.background.pattern_color;
+                canvas.engine_mut().document.config.background.paper_ruling =
+                    doc_config.background.paper_ruling;
                 canvas.engine_mut().document.config.format.show_borders =
                     doc_config.format.show_borders;
                 canvas

@@ -33,6 +33,7 @@ pub(crate) struct RnAppWindow {
     pub(crate) visual_debug: Cell<bool>,
 
     pub(crate) drawing_pad_controller: RefCell<Option<PadController>>,
+    pub(crate) bars_timeout: RefCell<Option<glib::SourceId>>,
     pub(crate) autosave_source_id: RefCell<Option<glib::SourceId>>,
     pub(crate) periodic_configsave_source_id: RefCell<Option<glib::SourceId>>,
     pub(crate) save_in_progress: Cell<bool>,
@@ -72,6 +73,7 @@ impl Default for RnAppWindow {
             visual_debug: Cell::new(false),
 
             drawing_pad_controller: RefCell::new(None),
+            bars_timeout: RefCell::new(None),
             autosave_source_id: RefCell::new(None),
             periodic_configsave_source_id: RefCell::new(None),
             save_in_progress: Cell::new(false),
@@ -125,6 +127,7 @@ impl ObjectImpl for RnAppWindow {
         );
 
         self.setup_input();
+        super::paume::setup(&obj);
         self.setup_overview();
         self.setup_split_view();
         self.setup_tabbar();
