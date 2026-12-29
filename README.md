@@ -43,6 +43,8 @@ Quelques réglages se font par un petit fichier dans `~/.config/rnote-marge/` :
 
 ## Compiler
 
+**Download:** [latest release](https://github.com/glime32/rnote-marge/releases/latest), built for Linux x86-64.
+
 Linux seulement, essayé sur CachyOS avec KDE. Il faut Rust, `jq` et le Rnote normal déjà installé : cette version se sert de ses réglages et de ses bibliothèques.
 
 ```sh

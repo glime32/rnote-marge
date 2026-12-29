@@ -52,6 +52,8 @@ Rnote has a project website: [rnote.flxzt.net](https://rnote.flxzt.net/)
 
 ## Installation
 
+**Download:** [latest release](https://github.com/glime32/rnote-marge/releases/latest), built for Linux x86-64.
+
 ### Linux
 
 Download the official flatpak on Flathub [here](https://flathub.org/apps/details/com.github.flxzt.rnote).
