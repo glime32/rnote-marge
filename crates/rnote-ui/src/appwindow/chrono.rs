@@ -21,14 +21,15 @@ impl RnAppWindow {
         for (texte, minutes) in [("1 h", 60), ("1 h 30", 90), ("2 h", 120), ("Arrêter", 0)] {
             menu.append(Some(texte), Some(&format!("win.chrono({minutes})")));
         }
-        let button = gtk4::MenuButton::builder()
-            .icon_name("marge-alarm-symbolic")
-            .tooltip_text("Chrono d'examen")
-            .menu_model(&menu)
-            .build();
-        let barre = self.main_header().imp().right_buttons_box.get();
-        barre.prepend(&button);
-        barre.prepend(&label);
+        let bulle = gtk4::PopoverMenu::from_model(Some(&menu));
+        let button = gtk4::Button::from_icon_name("marge-alarm-symbolic");
+        button.connect_clicked(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_| appwindow.main_header().ouvrir_bulle(&bulle)
+        ));
+        self.main_header().ajouter_outil(&button, "Chrono");
+        self.main_header().imp().right_buttons_box.prepend(&label);
 
         let tic: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
         let action = gio::SimpleAction::new("chrono", Some(glib::VariantTy::INT32));
@@ -40,6 +41,7 @@ impl RnAppWindow {
                 if let Some(id) = tic.borrow_mut().take() {
                     id.remove();
                 }
+                label.remove_css_class("accent");
                 let minutes = param.and_then(|p| p.get::<i32>()).unwrap_or(0);
                 if minutes <= 0 {
                     label.set_visible(false);
@@ -62,7 +64,8 @@ impl RnAppWindow {
                         move || {
                             let reste = fin.saturating_duration_since(Instant::now());
                             if reste.is_zero() {
-                                label.set_markup("<span foreground=\"#9b5de5\">Temps écoulé</span>");
+                                label.set_text("Temps écoulé");
+                                label.add_css_class("accent");
                                 appwindow.overlays().dispatch_toast_text("Temps écoulé", None);
                                 tic.borrow_mut().take();
                                 return glib::ControlFlow::Break;

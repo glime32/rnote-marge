@@ -1,7 +1,7 @@
 //! un calendrier des brouillons ; un jour en violet a un brouillon, le toucher l'ouvre.
 
 use crate::RnAppWindow;
-use gtk4::{gio, glib, glib::clone, prelude::*, subclass::prelude::ObjectSubclassIsExt};
+use gtk4::{gio, glib, glib::clone, prelude::*};
 use std::path::PathBuf;
 
 /// Drafts by day (AAAA-MM-JJ), in Brouillons or already moved to a subject.
@@ -43,22 +43,19 @@ impl RnAppWindow {
         let calendrier = gtk4::Calendar::new();
         calendrier.add_css_class("brouillons");
         let popover = gtk4::Popover::builder().child(&calendrier).build();
-        let button = gtk4::MenuButton::builder()
-            .icon_name("marge-calendar-symbolic")
-            .tooltip_text("Brouillons par date")
-            .popover(&popover)
-            .build();
-        self.main_header().imp().right_buttons_box.prepend(&button);
+        let button = gtk4::Button::from_icon_name("marge-calendar-symbolic");
+        button.set_action_name(Some("win.calendrier"));
+        self.main_header().ajouter_outil(&button, "Calendrier");
         let action = gio::SimpleAction::new("calendrier", None);
         self.add_action(&action);
         action.connect_activate(clone!(
             #[weak(rename_to=appwindow)]
             self,
-            #[weak]
-            button,
+            #[strong]
+            popover,
             move |_, _| {
                 appwindow.montrer_barre_haut(true);
-                button.popup();
+                appwindow.main_header().ouvrir_bulle(&popover);
             }
         ));
 

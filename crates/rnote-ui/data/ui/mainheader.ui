@@ -29,63 +29,60 @@
             </child>
           </object>
         </property>
-        <child type="start">
-          <object class="GtkBox" id="quickactions_box">
-            <property name="spacing">3</property>
-            <child>
-              <object class="GtkBox">
-                <property name="spacing">3</property>
-                <child>
-                  <object class="GtkToggleButton" id="left_sidebar_reveal_toggle">
-                    <property name="icon_name">sidebar-reveal-symbolic</property>
-                    <property name="tooltip_text" translatable="yes">Show/Hide Sidebar</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkToggleButton">
-                    <property name="icon-name">focus-mode-symbolic</property>
-                    <property name="action-name">win.focus-mode</property>
-                    <property name="tooltip-text" translatable="yes">Focus Mode</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-          </object>
-        </child>
         <child type="end">
           <object class="GtkBox" id="right_buttons_box">
             <property name="spacing">3</property>
             <child>
-              <object class="GtkButton">
-                <property name="tooltip-text" translatable="yes">Save Document</property>
-                <property name="icon-name">save-symbolic</property>
-                <property name="action-name">win.save-doc</property>
+              <object class="GtkMenuButton" id="outils">
+                <property name="icon-name">view-more-symbolic</property>
+                <property name="tooltip-text">Outils</property>
+                <property name="popover">outils_popover</property>
               </object>
             </child>
             <child>
-              <object class="GtkToggleButton" id="right_sidebar_reveal_toggle">
-                <property name="icon_name">sidebar-reveal-symbolic</property>
-                <property name="tooltip_text" translatable="yes">Show/Hide Sidebar</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkBox">
-                <property name="spacing">3</property>
-                <child>
-                  <object class="RnCanvasMenu" id="canvasmenu">
-                    <property name="tooltip-text" translatable="yes">Canvas Menu</property>
-                  </object> 
-                </child>
-                <child>
-                  <object class="RnAppMenu" id="appmenu">
-                    <property name="tooltip-text" translatable="yes">App Menu</property>
-                  </object>
-                </child>
+              <object class="RnAppMenu" id="appmenu">
+                <property name="tooltip-text" translatable="yes">App Menu</property>
               </object>
             </child>
           </object>
         </child>
       </object>
     </child>
+    <object class="GtkPopover" id="outils_popover">
+      <style>
+        <class name="outils" />
+      </style>
+      <child>
+        <object class="GtkBox" id="outils_box">
+          <property name="orientation">vertical</property>
+          <child>
+            <object class="GtkButton" id="enregistrer_button">
+              <property name="icon-name">save-symbolic</property>
+              <property name="action-name">win.save-doc</property>
+            </object>
+          </child>
+          <child>
+            <object class="GtkToggleButton" id="left_sidebar_reveal_toggle">
+              <property name="icon_name">sidebar-reveal-symbolic</property>
+            </object>
+          </child>
+          <child>
+            <object class="GtkToggleButton" id="right_sidebar_reveal_toggle">
+              <property name="icon_name">sidebar-reveal-symbolic</property>
+            </object>
+          </child>
+          <child>
+            <object class="RnCanvasMenu" id="canvasmenu">
+            </object>
+          </child>
+          <child>
+            <object class="GtkToggleButton" id="concentration_toggle">
+              <property name="icon-name">focus-mode-symbolic</property>
+              <property name="action-name">win.focus-mode</property>
+            </object>
+          </child>
+        </object>
+      </child>
+    </object>
   </template>
 </interface>

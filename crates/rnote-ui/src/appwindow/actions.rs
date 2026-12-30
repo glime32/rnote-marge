@@ -229,7 +229,8 @@ impl RnAppWindow {
                     appwindow.split_view().set_show_sidebar(false);
                 }
                 appwindow.montrer_barre_haut(true);
-                appwindow.main_header().canvasmenu().popovermenu().popup();
+                let bulle = appwindow.main_header().canvasmenu().popovermenu();
+                appwindow.main_header().ouvrir_bulle(&bulle);
             }
         ));
 
@@ -1572,8 +1573,7 @@ impl RnAppWindow {
         match place.trim() {
             "aucun" => {}
             "haut" => {
-                use gtk4::subclass::prelude::ObjectSubclassIsExt;
-                self.main_header().imp().right_buttons_box.prepend(&button);
+                self.main_header().ajouter_outil(&button, "Loupe");
             }
             _ => {
                 button.add_css_class("flat");

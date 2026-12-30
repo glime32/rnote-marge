@@ -1,7 +1,7 @@
 // Imports
 use crate::appwindow::RnAppWindow;
 use gtk4::{
-    Button, CompositeTemplate, MenuButton, PopoverMenu, Widget, gio, glib, prelude::*,
+    Button, CompositeTemplate, PopoverMenu, Widget, gio, glib, glib::clone, prelude::*,
     subclass::prelude::*,
 };
 use rnote_engine::Camera;
@@ -13,7 +13,7 @@ mod imp {
     #[template(resource = "/com/github/flxzt/rnote/ui/canvasmenu.ui")]
     pub(crate) struct RnCanvasMenu {
         #[template_child]
-        pub(crate) menubutton: TemplateChild<MenuButton>,
+        pub(crate) menubutton: TemplateChild<Button>,
         #[template_child]
         pub(crate) popovermenu: TemplateChild<PopoverMenu>,
         #[template_child]
@@ -46,14 +46,6 @@ mod imp {
     }
 
     impl ObjectImpl for RnCanvasMenu {
-        fn constructed(&self) {
-            self.parent_constructed();
-
-            self.menubutton
-                .get()
-                .set_popover(Some(&self.popovermenu.get()));
-        }
-
         fn dispose(&self) {
             self.dispose_template();
             while let Some(child) = self.obj().first_child() {
@@ -62,12 +54,7 @@ mod imp {
         }
     }
 
-    impl WidgetImpl for RnCanvasMenu {
-        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
-            self.parent_size_allocate(width, height, baseline);
-            self.popovermenu.get().present();
-        }
-    }
+    impl WidgetImpl for RnCanvasMenu {}
 }
 
 glib::wrapper! {
@@ -95,7 +82,20 @@ impl RnCanvasMenu {
         self.imp().fixedsize_quickactions_box.get()
     }
 
-    pub(crate) fn init(&self, _appwindow: &RnAppWindow) {
+    pub(crate) fn menubutton(&self) -> Button {
+        self.imp().menubutton.get()
+    }
+
+    pub(crate) fn init(&self, appwindow: &RnAppWindow) {
+        self.imp().menubutton.connect_clicked(clone!(
+            #[weak(rename_to=canvasmenu)]
+            self,
+            #[weak]
+            appwindow,
+            move |_| {
+                appwindow.main_header().ouvrir_bulle(&canvasmenu.popovermenu());
+            }
+        ));
         self.imp()
             .zoom_reset_button
             .set_label(format!("{:.0}%", (100.0 * Camera::ZOOM_DEFAULT).round()).as_str());

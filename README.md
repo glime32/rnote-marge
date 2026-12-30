@@ -36,6 +36,7 @@ Je suis gaucher et je prends mes cours avec ma version. Cette copie publique com
 | Menu plus court : sans don, raccourcis clavier (Ctrl+? les montre toujours), mode développeur, thème de couleur ni côté de la barre (`gsettings set com.github.flxzt.rnote righthanded true` ou `false`) | 30/12/2026 |
 | Barre du haut cachée : elle vient quand le stylet ou la souris survole le bord haut, ou quand un doigt le touche | 30/12/2026 |
 | Barres et palette plus petites, en trois tailles | 30/12/2026 |
+| Les boutons de la barre du haut rangés dans un menu déroulé, avec leur nom | 30/12/2026 |
 
 Quelques réglages se font par un petit fichier dans `~/.config/rnote-marge/` :
 

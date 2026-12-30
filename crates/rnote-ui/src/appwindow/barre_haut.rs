@@ -98,7 +98,8 @@ impl RnAppWindow {
         let y = event.position().map(|(_, y)| y - self.surface_transform().1);
 
         match (event.event_type(), y) {
-            (gdk::EventType::MotionNotify, Some(y)) => {
+            // EnterNotify : le pointeur arrive par le haut et ne bouge plus
+            (gdk::EventType::MotionNotify | gdk::EventType::EnterNotify, Some(y)) => {
                 let pose = event.modifier_state().intersects(
                     gdk::ModifierType::BUTTON1_MASK
                         | gdk::ModifierType::BUTTON2_MASK

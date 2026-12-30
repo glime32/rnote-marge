@@ -5,7 +5,7 @@
       <object class="GtkBinLayout" />
     </property>
     <child>
-      <object class="GtkMenuButton" id="menubutton">
+      <object class="GtkButton" id="menubutton">
         <property name="icon_name">canvasmenu-symbolic</property>
       </object>
     </child>

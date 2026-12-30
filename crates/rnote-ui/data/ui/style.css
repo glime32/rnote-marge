@@ -310,7 +310,11 @@ headerbar button:checked {
 .overlay_toolbar_scrollable spinbutton,
 headerbar button,
 windowcontrols button {
-    color: #9b5de5;
+    color: var(--accent-color);
+}
+
+headerbar button label {
+    color: @window_fg_color;
 }
 
 .overlay_toolbar button.colorpad {
@@ -368,8 +372,8 @@ button.gros-annuler {
     min-height: 46px;
     border-radius: 999px;
     background: transparent;
-    border: 1.5px solid alpha(#9b5de5, 0.55);
-    color: alpha(#9b5de5, 0.8);
+    border: 1.5px solid color-mix(in srgb, var(--accent-color) 55%, transparent);
+    color: color-mix(in srgb, var(--accent-color) 80%, transparent);
     -gtk-icon-size: 20px;
     box-shadow: none;
 }
@@ -380,8 +384,22 @@ button.gros-annuler.retablir {
     -gtk-icon-size: 16px;
 }
 
+popover.outils > contents {
+    padding: 4px;
+}
+popover.outils button {
+    min-width: 170px;
+    min-height: 40px;
+    padding: 0px 14px;
+    color: @window_fg_color;
+    font-weight: normal;
+}
+popover.outils button image {
+    color: var(--accent-color);
+}
+
 calendar.brouillons > grid > label.day-number:checked {
-    color: #9b5de5;
+    color: var(--accent-color);
     background-color: #1a0026;
     font-weight: bold;
 }
