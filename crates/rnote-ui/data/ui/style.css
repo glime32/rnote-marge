@@ -313,6 +313,43 @@ windowcontrols button {
     color: #9b5de5;
 }
 
+.overlay_toolbar button.colorpad {
+    color: @colorpad_fg_color;
+}
+
+.taille-compact .colorpad, .taille-compact .colorsetter { min-width: 30px; min-height: 30px; }
+.taille-plus .colorpad, .taille-plus .colorsetter { min-width: 26px; min-height: 26px; }
+.taille-tres .colorpad, .taille-tres .colorsetter { min-width: 20px; min-height: 20px; }
+
+.overlay_toolbar_scrollable spinbutton > text { padding: 0px; min-width: 0px; }
+.overlay_toolbar_scrollable spinbutton > button { min-width: 0px; }
+
+.taille-compact .overlay_toolbar { padding: 4px; }
+.taille-plus .overlay_toolbar { padding: 3px; }
+.taille-tres .overlay_toolbar { padding: 2px; }
+
+.taille-compact .overlay_toolbar button.flat { min-width: 30px; min-height: 30px; padding: 0px; }
+.taille-plus .overlay_toolbar button.flat { min-width: 28px; min-height: 28px; padding: 0px; }
+.taille-tres .overlay_toolbar button.flat { min-width: 24px; min-height: 24px; padding: 0px; }
+.taille-compact .overlay_toolbar button.flat.toggle { min-width: 38px; }
+.taille-plus .overlay_toolbar button.flat.toggle { min-width: 32px; }
+.taille-tres .overlay_toolbar button.flat.toggle { min-width: 26px; }
+
+.taille-compact .sidebar_action_button, .taille-compact .strokewidthsetter, .taille-compact button.formules { min-width: 34px; min-height: 34px; }
+.taille-plus .sidebar_action_button, .taille-plus .strokewidthsetter, .taille-plus button.formules { min-width: 30px; min-height: 28px; }
+.taille-tres .sidebar_action_button, .taille-tres .strokewidthsetter, .taille-tres button.formules { min-width: 26px; min-height: 24px; }
+.taille-compact .sidebar_action_button image, .taille-compact button.formules { -gtk-icon-size: 26px; }
+.taille-plus .sidebar_action_button image, .taille-plus button.formules { -gtk-icon-size: 22px; }
+.taille-tres .sidebar_action_button image, .taille-tres button.formules { -gtk-icon-size: 20px; }
+.taille-compact .overlay_toolbar_scrollable button { min-height: 28px; padding: 2px; }
+.taille-plus .overlay_toolbar_scrollable button { min-height: 26px; padding: 1px; }
+.taille-tres .overlay_toolbar_scrollable button { min-height: 22px; padding: 0px; }
+.taille-compact .overlay_toolbar_scrollable, .taille-plus .overlay_toolbar_scrollable, .taille-tres .overlay_toolbar_scrollable { border-radius: 10px; }
+
+.rentree {
+    opacity: 0;
+}
+
 .barre {
     transition: opacity 250ms ease-out;
 }

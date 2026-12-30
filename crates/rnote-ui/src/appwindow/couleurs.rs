@@ -1,9 +1,9 @@
 //! les 3 couleurs les plus utilisées dans les notes des 14 derniers jours passent en tête
-//! de la palette, en plus gros.
+//! de la palette. La taille des carrés est dans style.css (.taille-…).
 
 use crate::RnAppWindow;
 use crate::colorpicker::RnColorSetter;
-use gtk4::{gio, glib, glib::clone, prelude::*};
+use gtk4::{gio, glib, glib::clone};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -109,12 +109,10 @@ impl RnAppWindow {
                     .filter(|i| counts[*i] > 0)
                     .collect();
                 let rest = (0..counts.len()).filter(|i| !top.contains(i));
-                for (k, (setter, i)) in setters.iter().zip(top.iter().copied().chain(rest)).enumerate() {
+                for (setter, i) in setters.iter().zip(top.iter().copied().chain(rest)) {
                     if setter.color() != colors[i] {
                         setter.set_color(colors[i]);
                     }
-                    let size = if k < top.len() { 42 } else { 34 };
-                    setter.set_size_request(size, size);
                 }
             }
         ));

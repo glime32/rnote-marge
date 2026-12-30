@@ -20,51 +20,13 @@
           </item>
         </section>
         <section>
-          <submenu>
-            <attribute name="label" translatable="yes">Co_lor Scheme</attribute>
-            <item>
-              <attribute name="label" translatable="yes">Use _System Colors</attribute>
-              <attribute name="action">app.color-scheme</attribute>
-              <attribute name="target">default</attribute>
-            </item>
-            <item>
-              <attribute name="label" translatable="yes">Use _Light Colors</attribute>
-              <attribute name="action">app.color-scheme</attribute>
-              <attribute name="target">force-light</attribute>
-            </item>
-            <item>
-              <attribute name="label" translatable="yes">Use _Dark Colors</attribute>
-              <attribute name="action">app.color-scheme</attribute>
-              <attribute name="target">force-dark</attribute>
-            </item>
-          </submenu>
-          <submenu>
-            <attribute name="label" translatable="yes">Developer _Menu</attribute>
-            <attribute name="action">win.devel-menu</attribute>
-            <attribute name="hidden-when">action-disabled</attribute>
-            <section>
-              <item>
-                <attribute name="label" translatable="yes">Visual _Debugging</attribute>
-                <attribute name="action">win.visual-debug</attribute>
-              </item>
-              <item>
-                <attribute name="label" translatable="yes">Export Engine _State</attribute>
-                <attribute name="action">win.debug-export-engine-state</attribute>
-              </item>
-              <item>
-                <attribute name="label" translatable="yes">Export Engine _Config</attribute>
-                <attribute name="action">win.debug-export-engine-config</attribute>
-              </item>
-            </section>
-          </submenu>
-          <item>
-            <attribute name="label" translatable="yes">De_veloper Mode</attribute>
-            <attribute name="toggle" />
-            <attribute name="action">win.devel-mode</attribute>
-          </item>
           <item>
             <attribute name="label" translatable="yes">New _Window</attribute>
             <attribute name="action">app.new-window</attribute>
+          </item>
+          <item>
+            <attribute name="label" translatable="yes">View Open Tabs</attribute>
+            <attribute name="action">win.toggle-overview</attribute>
           </item>
         </section>
         <section>
@@ -131,14 +93,6 @@
             <attribute name="action">win.open-settings</attribute>
           </item>
           <item>
-            <attribute name="label" translatable="yes">_Keyboard Shortcuts</attribute>
-            <attribute name="action">win.keyboard-shortcuts</attribute>
-          </item>
-          <item>
-            <attribute name="label" translatable="yes">_Donate 💝</attribute>
-            <attribute name="action">win.donate</attribute>
-          </item>
-          <item>
             <attribute name="label" translatable="yes">A_bout Rnote</attribute>
             <attribute name="action">win.about</attribute>
           </item>
@@ -160,34 +114,8 @@
               <property name="orientation">horizontal</property>
               <property name="spacing">6</property>
               <child>
-                <object class="GtkBox">
-                  <property name="homogeneous">true</property>
-                  <property name="hexpand">true</property>
-                  <property name="halign">fill</property>
-                  <style>
-                    <class name="linked" />
-                  </style>
-                  <child>
-                    <object class="GtkToggleButton" id="righthanded_toggle">
-                      <property name="icon_name">dock-left-symbolic</property>
-                      <property name="tooltip_text" translatable="yes">Sidebar on the Left Side</property>
-                      <property name="hexpand">true</property>
-                    </object>
-                  </child>
-                  <child>
-                    <object class="GtkToggleButton" id="lefthanded_toggle">
-                      <property name="group">righthanded_toggle</property>
-                      <property name="active">true</property>
-                      <property name="icon_name">dock-right-symbolic</property>
-                      <property name="tooltip_text" translatable="yes">Sidebar on the Right Side</property>
-                      <property name="hexpand">true</property>
-                    </object>
-                  </child>
-                </object>
-              </child>
-              <child>
                 <object class="GtkButton" id="fullscreen_toggle">
-                  <property name="hexpand">false</property>
+                  <property name="hexpand">true</property>
                   <property name="icon_name">appwindow-fullscreen-symbolic</property>
                   <property name="tooltip_text" translatable="yes">Toggle Fullscreen</property>
                   <property name="action-name">win.fullscreen</property>

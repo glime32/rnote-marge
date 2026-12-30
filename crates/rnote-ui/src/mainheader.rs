@@ -110,7 +110,6 @@ impl RnMainHeader {
         let imp = self.imp();
 
         imp.canvasmenu.get().init(appwindow);
-        imp.appmenu.get().init(appwindow);
 
         // add controllers to elements to prevent accidental resizes: left buttons
         let capture_left = EventControllerLegacy::builder()

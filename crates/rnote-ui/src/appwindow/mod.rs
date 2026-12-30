@@ -1,6 +1,7 @@
 // Modules
 mod actions;
 mod appsettings;
+mod barre_haut;
 mod calendrier;
 mod chrono;
 mod couleurs;
@@ -229,12 +230,14 @@ impl RnAppWindow {
     }
 
     fn set_bars_hidden(&self, hidden: bool) {
+        if hidden {
+            self.montrer_barre_haut(false);
+        }
         let overlays = self.overlays();
-        let bars: [Widget; 4] = [
+        let bars: [Widget; 3] = [
             overlays.penpicker().upcast(),
             overlays.colorpicker().upcast(),
             overlays.sidebar_box().upcast(),
-            self.main_header().upcast(),
         ];
         for bar in bars {
             bar.add_css_class("barre");
@@ -254,6 +257,7 @@ impl RnAppWindow {
         imp.overlays.get().init(self);
         imp.sidebar.get().init(self);
         imp.main_header.get().init(self);
+        self.setup_barre_haut();
 
         // actions and settings AFTER widget inits
         self.setup_icon_theme();

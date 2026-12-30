@@ -32,6 +32,10 @@ Je suis gaucher et je prends mes cours avec ma version. Cette copie publique com
 | La page remonte quand j'écris en bas, et glisse le long de la ligne au bord droit | 25/11 au 15/12/2026 |
 | Droite, cercle, flèche et triangle redressés quand la pointe reste posée 2 s au bout du trait | 21/11 au 22/12/2026 |
 | Journal des traits et des gestes, sur l'ordinateur seulement, pour comprendre un bug (`~/.local/state/journaux/rnote`) | 23/12/2026 |
+| Icônes de la barre dans la couleur du thème GTK, au lieu d'un dégradé | 30/12/2026 |
+| Menu plus court : sans don, raccourcis clavier (Ctrl+? les montre toujours), mode développeur, thème de couleur ni côté de la barre (`gsettings set com.github.flxzt.rnote righthanded true` ou `false`) | 30/12/2026 |
+| Barre du haut cachée : elle vient quand le stylet ou la souris survole le bord haut, ou quand un doigt le touche | 30/12/2026 |
+| Barres et palette plus petites, en trois tailles | 30/12/2026 |
 
 Quelques réglages se font par un petit fichier dans `~/.config/rnote-marge/` :
 
@@ -39,6 +43,7 @@ Quelques réglages se font par un petit fichier dans `~/.config/rnote-marge/` :
 |---|---|
 | `paume` | `gauche` (au départ), `stylet` (tout doigt est ignoré pendant l'écriture) ou `rien` |
 | `pointe` | avance du trait en millisecondes, `8` au départ, ou `aucune` |
+| `taille` | taille des barres : `compact`, `plus` (au départ) ou `tres` |
 | `remontee` | `88 20 60 5` au départ : où la page commence à suivre, de combien, à quelle vitesse, largeur des bords ; ou `aucune` |
 
 ## Compiler
@@ -59,7 +64,7 @@ Il garde l'identifiant de Rnote (`com.github.flxzt.rnote`) et ne tourne pas en m
 
 ## Licence
 
-GPL-3.0-or-later, celle de Rnote, pour l'original comme pour mes changements : voir [LICENSE](LICENSE). Tous les changements par rapport à la 0.14.2 sont dans le commit qui suit celui de la version.
+GPL-3.0-or-later, celle de Rnote, pour l'original comme pour mes changements : voir [LICENSE](LICENSE). Tous les changements par rapport à la 0.14.2 sont dans les commits qui suivent celui de la version. L'auteur, la licence et l'absence de garantie se lisent aussi dans l'appli, par « À propos de Rnote » dans le menu.
 
 Icônes `marge-*` : d'après [Tabler Icons](https://github.com/tabler/tabler-icons), par Paweł Kuna, licence MIT.
 

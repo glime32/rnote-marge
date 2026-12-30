@@ -151,6 +151,17 @@ impl RnOverlays {
         self.setup_colorpicker(appwindow);
         self.setup_tabview(appwindow);
         self.setup_big_undo();
+        self.setup_taille();
+    }
+
+    /// Taille des barres (style.css), lue dans ~/.config/rnote-marge/taille : compact, plus ou tres.
+    fn setup_taille(&self) {
+        let path = glib::user_config_dir().join("rnote-marge").join("taille");
+        self.add_css_class(match std::fs::read_to_string(path).unwrap_or_default().trim() {
+            "compact" => "taille-compact",
+            "tres" => "taille-tres",
+            _ => "taille-plus",
+        });
     }
 
     /// A big round undo button over the page, with a smaller redo button beside it. Its place is read from ~/.config/rnote-marge/annuler:

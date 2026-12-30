@@ -8,6 +8,7 @@
     <child>
       <object class="AdwHeaderBar" id="headerbar">
         <property name="centering-policy">loose</property>
+        <property name="decoration-layout">:minimize,maximize,close</property>
         <property name="vexpand">false</property>
         <property name="title-widget">
           <object class="GtkBox">
@@ -38,20 +39,6 @@
                   <object class="GtkToggleButton" id="left_sidebar_reveal_toggle">
                     <property name="icon_name">sidebar-reveal-symbolic</property>
                     <property name="tooltip_text" translatable="yes">Show/Hide Sidebar</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton">
-                    <property name="icon-name">tab-new-symbolic</property>
-                    <property name="action-name">win.new-tab</property>
-                    <property name="tooltip-text" translatable="yes">New Tab</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton">
-                    <property name="icon-name">view-grid-symbolic</property>
-                    <property name="action-name">overview.open</property>
-                    <property name="tooltip-text" translatable="yes">View Open Tabs</property>
                   </object>
                 </child>
                 <child>

@@ -228,6 +228,7 @@ impl RnAppWindow {
                 if appwindow.split_view().shows_sidebar() && appwindow.split_view().is_collapsed() {
                     appwindow.split_view().set_show_sidebar(false);
                 }
+                appwindow.montrer_barre_haut(true);
                 appwindow.main_header().canvasmenu().popovermenu().popup();
             }
         ));
@@ -238,11 +239,13 @@ impl RnAppWindow {
             self,
             move |_, _| {
                 if !appwindow.split_view().shows_sidebar() {
+                    appwindow.montrer_barre_haut(true);
                     appwindow.main_header().appmenu().popovermenu().popup();
                     return;
                 }
                 if appwindow.split_view().is_collapsed() {
                     appwindow.split_view().set_show_sidebar(false);
+                    appwindow.montrer_barre_haut(true);
                     appwindow.main_header().appmenu().popovermenu().popup();
                 } else {
                     appwindow.sidebar().appmenu().popovermenu().popup();

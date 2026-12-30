@@ -9,12 +9,11 @@
     </property>
     <child>
       <object class="GtkBox">
-        <property name="spacing">6</property>
-        <property name="width-request">350</property>
+        <property name="spacing">2</property>
         <property name="homogeneous">true</property>
         <child>
           <object class="GtkToggleButton" id="brush_toggle">
-            <property name="icon_name">marge-brush</property>
+            <property name="icon_name">marge-brush-symbolic</property>
             <property name="tooltip_text" translatable="yes">Brush</property>
             <property name="hexpand">true</property>
             <style>
@@ -24,7 +23,7 @@
         </child>
         <child>
           <object class="GtkToggleButton" id="shaper_toggle">
-            <property name="icon_name">marge-shaper</property>
+            <property name="icon_name">marge-shaper-symbolic</property>
             <property name="tooltip_text" translatable="yes">Shaper</property>
             <property name="hexpand">true</property>
             <property name="group">brush_toggle</property>
@@ -35,7 +34,7 @@
         </child>
         <child>
           <object class="GtkToggleButton" id="typewriter_toggle">
-            <property name="icon_name">marge-typewriter</property>
+            <property name="icon_name">marge-typewriter-symbolic</property>
             <property name="tooltip_text" translatable="yes">Typewriter</property>
             <property name="hexpand">true</property>
             <property name="group">brush_toggle</property>
@@ -46,7 +45,7 @@
         </child>
         <child>
           <object class="GtkToggleButton" id="eraser_toggle">
-            <property name="icon_name">marge-eraser</property>
+            <property name="icon_name">marge-eraser-symbolic</property>
             <property name="tooltip_text" translatable="yes">Eraser</property>
             <property name="hexpand">true</property>
             <property name="group">brush_toggle</property>
@@ -57,7 +56,7 @@
         </child>
         <child>
           <object class="GtkToggleButton" id="selector_toggle">
-            <property name="icon_name">marge-selector</property>
+            <property name="icon_name">marge-selector-symbolic</property>
             <property name="tooltip_text" translatable="yes">Selector</property>
             <property name="hexpand">true</property>
             <property name="group">brush_toggle</property>
@@ -68,7 +67,7 @@
         </child>
         <child>
           <object class="GtkToggleButton" id="tools_toggle">
-            <property name="icon_name">marge-tools</property>
+            <property name="icon_name">marge-tools-symbolic</property>
             <property name="tooltip_text" translatable="yes">Tools</property>
             <property name="hexpand">true</property>
             <property name="group">brush_toggle</property>
@@ -91,7 +90,7 @@
         <child>
           <object class="GtkButton" id="undo_button">
             <property name="sensitive">false</property>
-            <property name="icon_name">marge-undo</property>
+            <property name="icon_name">marge-undo-symbolic</property>
             <property name="tooltip_text" translatable="yes">Undo</property>
             <property name="action-name">win.undo</property>
             <style>
@@ -102,7 +101,7 @@
         <child>
           <object class="GtkButton" id="redo_button">
             <property name="sensitive">false</property>
-            <property name="icon_name">marge-redo</property>
+            <property name="icon_name">marge-redo-symbolic</property>
             <property name="tooltip_text" translatable="yes">Redo</property>
             <property name="action-name">win.redo</property>
             <style>
@@ -112,7 +111,7 @@
         </child>
         <child>
           <object class="GtkButton" id="insert_space_button">
-            <property name="icon_name">marge-space</property>
+            <property name="icon_name">marge-space-symbolic</property>
             <property name="tooltip_text">Insérer de l'espace</property>
             <property name="action-name">win.inserer-espace</property>
             <style>
@@ -122,7 +121,7 @@
         </child>
         <child>
           <object class="GtkButton" id="last_stroke_button">
-            <property name="icon_name">marge-origin</property>
+            <property name="icon_name">marge-origin-symbolic</property>
             <property name="tooltip_text">Revenir au dernier trait</property>
             <property name="action-name">win.dernier-trait</property>
             <style>
@@ -132,7 +131,7 @@
         </child>
         <child>
           <object class="GtkButton" id="enonce_button">
-            <property name="icon_name">marge-paste</property>
+            <property name="icon_name">marge-paste-symbolic</property>
             <property name="tooltip_text">Coller l'énoncé (entoure-le à l'écran)</property>
             <property name="action-name">win.coller-enonce</property>
             <style>
@@ -142,7 +141,7 @@
         </child>
         <child>
           <object class="GtkButton" id="add_page_button">
-            <property name="icon_name">marge-add-page</property>
+            <property name="icon_name">marge-add-page-symbolic</property>
             <property name="tooltip_text">Nouvelle feuille</property>
             <property name="action-name">win.add-page-to-doc</property>
             <style>

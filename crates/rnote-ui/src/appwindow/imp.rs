@@ -34,6 +34,7 @@ pub(crate) struct RnAppWindow {
 
     pub(crate) drawing_pad_controller: RefCell<Option<PadController>>,
     pub(crate) bars_timeout: RefCell<Option<glib::SourceId>>,
+    pub(crate) barre_haut: super::barre_haut::BarreHaut,
     pub(crate) autosave_source_id: RefCell<Option<glib::SourceId>>,
     pub(crate) periodic_configsave_source_id: RefCell<Option<glib::SourceId>>,
     pub(crate) save_in_progress: Cell<bool>,
@@ -74,6 +75,7 @@ impl Default for RnAppWindow {
 
             drawing_pad_controller: RefCell::new(None),
             bars_timeout: RefCell::new(None),
+            barre_haut: Default::default(),
             autosave_source_id: RefCell::new(None),
             periodic_configsave_source_id: RefCell::new(None),
             save_in_progress: Cell::new(false),

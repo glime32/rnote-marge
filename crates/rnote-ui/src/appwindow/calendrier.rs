@@ -44,7 +44,7 @@ impl RnAppWindow {
         calendrier.add_css_class("brouillons");
         let popover = gtk4::Popover::builder().child(&calendrier).build();
         let button = gtk4::MenuButton::builder()
-            .icon_name("marge-calendar")
+            .icon_name("marge-calendar-symbolic")
             .tooltip_text("Brouillons par date")
             .popover(&popover)
             .build();
@@ -52,9 +52,14 @@ impl RnAppWindow {
         let action = gio::SimpleAction::new("calendrier", None);
         self.add_action(&action);
         action.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
             #[weak]
             button,
-            move |_, _| button.popup()
+            move |_, _| {
+                appwindow.montrer_barre_haut(true);
+                button.popup();
+            }
         ));
 
         popover.connect_show(clone!(

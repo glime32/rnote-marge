@@ -1,7 +1,6 @@
 // Imports
-use crate::appwindow::RnAppWindow;
 use adw::{prelude::*, subclass::prelude::*};
-use gtk4::{CompositeTemplate, MenuButton, PopoverMenu, ToggleButton, Widget, gio, glib};
+use gtk4::{CompositeTemplate, MenuButton, PopoverMenu, Widget, gio, glib};
 
 mod imp {
     use super::*;
@@ -15,10 +14,6 @@ mod imp {
         pub(crate) popovermenu: TemplateChild<PopoverMenu>,
         #[template_child]
         pub(crate) menu_model: TemplateChild<gio::MenuModel>,
-        #[template_child]
-        pub(crate) lefthanded_toggle: TemplateChild<ToggleButton>,
-        #[template_child]
-        pub(crate) righthanded_toggle: TemplateChild<ToggleButton>,
     }
 
     #[glib::object_subclass]
@@ -80,21 +75,5 @@ impl RnAppMenu {
 
     pub(crate) fn popovermenu(&self) -> PopoverMenu {
         self.imp().popovermenu.get()
-    }
-
-    pub(crate) fn init(&self, appwindow: &RnAppWindow) {
-        self.imp()
-            .lefthanded_toggle
-            .bind_property("active", appwindow, "righthanded")
-            .sync_create()
-            .bidirectional()
-            .invert_boolean()
-            .build();
-        self.imp()
-            .righthanded_toggle
-            .bind_property("active", appwindow, "righthanded")
-            .sync_create()
-            .bidirectional()
-            .build();
     }
 }

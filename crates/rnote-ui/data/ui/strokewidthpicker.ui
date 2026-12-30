@@ -4,7 +4,7 @@
     <property name="layout-manager">
       <object class="GtkBoxLayout">
         <property name="orientation">vertical</property>
-        <property name="spacing">6</property>
+        <property name="spacing">2</property>
       </object>
     </property>
     <style>
@@ -23,13 +23,13 @@
         <property name="numeric">true</property>
         <property name="digits">1</property>
         <property name="climb-rate">0.5</property>
-        <property name="width-chars">4</property>
+        <property name="width-chars">3</property>
       </object>
     </child>
     <child>
       <object class="GtkBox" id="setter_box">
         <property name="orientation">vertical</property>
-        <property name="spacing">3</property>
+        <property name="spacing">0</property>
         <child>
           <object class="RnStrokeWidthSetter" id="setter_1">
             <property name="halign">fill</property>

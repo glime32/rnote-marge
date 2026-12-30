@@ -27,27 +27,27 @@
             </property>
             <!-- main view -->
             <property name="content">
-              <object class="AdwToolbarView">
-                <property name="top-bar-style">raised</property>
-                <child type="top">
-                  <object class="RnMainHeader" id="main_header">
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <child>
+                  <object class="AdwTabBar" id="tabbar">
                   </object>
                 </child>
-                <property name="content">
-                  <object class="GtkBox">
-                    <property name="orientation">vertical</property>
-                    <child>
-                      <object class="AdwTabBar" id="tabbar">
-                      </object>
-                    </child>
+                <child>
+                  <object class="GtkOverlay">
                     <child>
                       <object class="RnOverlays" id="overlays">
                         <property name="hexpand">true</property>
                         <property name="vexpand">true</property>
                       </object>
                     </child>
+                    <child type="overlay">
+                      <object class="RnMainHeader" id="main_header">
+                        <property name="valign">start</property>
+                      </object>
+                    </child>
                   </object>
-                </property>
+                </child>
               </object>
             </property>
           </object>

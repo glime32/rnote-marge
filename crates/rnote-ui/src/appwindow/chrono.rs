@@ -22,7 +22,7 @@ impl RnAppWindow {
             menu.append(Some(texte), Some(&format!("win.chrono({minutes})")));
         }
         let button = gtk4::MenuButton::builder()
-            .icon_name("marge-alarm")
+            .icon_name("marge-alarm-symbolic")
             .tooltip_text("Chrono d'examen")
             .menu_model(&menu)
             .build();
